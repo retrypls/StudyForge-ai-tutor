@@ -144,8 +144,21 @@ function splitSentences(text: string): string[] {
     .filter(isProseSentence);
 }
 
-function isContentWord(word: string): boolean {
-  const w = word.toLowerCase().replace(/[^a-z0-9]/g, "");
+/**
+ * Returns only the sentences that look like real study prose, so an LLM is
+ * never asked to turn headings, bullets, UI labels or OCR noise into questions.
+ */
+export function extractProse(text: string, maxChars = 16_000): string {
+  const sentences = splitSentences(text);
+  let out = "";
+  for (const sentence of sentences) {
+    if (out.length + sentence.length + 1 > maxChars) break;
+    out += (out ? " " : "") + sentence;
+  }
+  return out;
+}
+
+function isContentWord(word: string): boolean {  const w = word.toLowerCase().replace(/[^a-z0-9]/g, "");
   if (w.length < 4) return false;
   if (STOP_WORDS.has(w)) return false;
   if (/^\d+$/.test(w)) return false;

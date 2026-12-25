@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { material, question, worksheet } from "@/lib/db/app-schema";
 import { requireUser } from "@/lib/session";
-import { generateWorksheet } from "@/lib/ai/generate";
+import { generateWorksheetWithAI } from "@/lib/ai/generate-ai";
 
 export const runtime = "nodejs";
 
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Material not found" }, { status: 404 });
   }
 
-  const generated = generateWorksheet(source.text, {
+  const generated = await generateWorksheetWithAI(source.text, {
     count,
     difficulty,
     subject: source.subject,
