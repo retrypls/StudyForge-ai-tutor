@@ -1,0 +1,129 @@
+import Link from "next/link";
+import { desc, eq } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { attempt, worksheet } from "@/lib/db/app-schema";
+import { getSession } from "@/lib/session";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { ScoreBadge } from "@/components/score-badge";
+import { ScoreChart } from "@/components/score-chart";
+
+export default async function ProgressPage() {
+  const session = await getSession();
+
+  const attempts = await db
+    .select({
+      id: attempt.id,
+      score: attempt.score,
+      total: attempt.total,
+      correct: attempt.correct,
+      mode: attempt.mode,
+      durationSeconds: attempt.durationSeconds,
+      createdAt: attempt.createdAt,
+      title: worksheet.title,
+      subject: worksheet.subject,
+      difficulty: worksheet.difficulty,
+    })
+    .from(attempt)
+    .innerJoin(worksheet, eq(attempt.worksheetId, worksheet.id))
+    .where(eq(attempt.userId, session!.user.id))
+    .orderBy(desc(attempt.createdAt))
+    .limit(30);
+
+  const chartData = [...attempts]
+    .reverse()
+    .map((row) => ({
+      label: row.title.length > 14 ? `${row.title.slice(0, 14)}…` : row.title,
+      percentage: row.total ? Math.round((row.score / row.total) * 100) : 0,
+    }));
+
+  const best = attempts.reduce(
+    (value, row) => Math.max(value, row.total ? (row.score / row.total) * 100 : 0),
+    0,
+  );
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="font-display text-3xl font-semibold">Progress</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Every worksheet you have attempted, with the score you scored.
+        </p>
+      </div>
+
+      {attempts.length === 0 ? (
+        <div className="rounded-xl border border-dashed p-10 text-center">
+          <p className="font-medium">Nothing here yet</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Finish a worksheet and your scores will build up here.
+          </p>
+          <Button asChild className="mt-4">
+            <Link href="/worksheets/new">Build a worksheet</Link>
+          </Button>
+        </div>
+      ) : (
+        <>
+          <Card>
+            <CardContent className="space-y-2">
+              <p className="text-sm font-medium">Score over your last attempts</p>
+              <ScoreChart data={chartData} />
+            </CardContent>
+          </Card>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Card>
+              <CardContent className="space-y-1">
+                <p className="text-sm text-muted-foreground">Attempts</p>
+                <p className="font-display text-3xl font-semibold">
+                  {attempts.length}
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="space-y-1">
+                <p className="text-sm text-muted-foreground">Best score</p>
+                <p className="font-display text-3xl font-semibold">
+                  {Math.round(best)}%
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="space-y-1">
+                <p className="text-sm text-muted-foreground">Questions answered</p>
+                <p className="font-display text-3xl font-semibold">
+                  {attempts.reduce((sum, row) => sum + row.total / 2, 0)}
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <ul className="divide-y rounded-xl border">
+            {attempts.map((row) => (
+              <li
+                key={row.id}
+                className="flex flex-wrap items-center justify-between gap-3 p-4"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{row.title}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {row.subject} · {row.difficulty} · {row.mode} ·{" "}
+                    {row.createdAt.toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                    })}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <ScoreBadge score={row.score} total={row.total} />
+                  <Button asChild variant="ghost" size="sm">
+                    <Link href={`/results/${row.id}`}>Review</Link>
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
