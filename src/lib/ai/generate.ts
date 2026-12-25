@@ -26,6 +26,90 @@ function words(sentence: string): string[] {
     .filter(Boolean);
 }
 
+// Common English verbs. Used to spot bullet/spec fragments such as
+// "Helps them make a plan" or "Build worksheet from a material", which start
+// with a bare verb and carry no subject — these are never good exam lines.
+const VERBS = new Set([
+  "absorb","absorbs","absorbed","add","adds","added","allow","allows","allowed",
+  "appear","appears","appeared","apply","applies","applied","are","be","became",
+  "become","becomes","begin","begins","began","break","breaks","broke","bring",
+  "brings","brought","build","builds","built","call","calls","called","carry",
+  "carries","carried","cause","causes","caused","change","changes","changed",
+  "choose","chooses","chose","come","comes","came","compare","compares","compose",
+  "composes","consist","consists","consisted","contain","contains","contained",
+  "continue","continues","continued","convert","converts","converted","coach",
+  "coaches","coached","create","creates","created","decrease","decreases",
+  "decreased","define","defines","defined","depend","depends","depended",
+  "describe","describes","described","determine","determines","determined",
+  "develop","develops","developed","differ","differs","differed","divide",
+  "divides","divided","do","does","did","emit","emits","emitted","enable",
+  "enables","enabled","equal","equals","equaled","explain","explains",
+  "explained","express","expresses","expressed","find","finds","found","flow",
+  "flows","flowed","form","forms","formed","gain","gains","gained","generate",
+  "generates","generated","get","gets","got","give","gives","gave","go","goes",
+  "went","grow","grows","grew","happen","happens","happened","has","have","had",
+  "help","helps","helped","hold","holds","held","identify","identifies",
+  "identified","include","includes","included","increase","increases",
+  "increased","indicate","indicates","indicated","involve","involves","involved",
+  "is","keep","keeps","kept","know","knows","knew","lead","leads","led","learn",
+  "learns","learned","let","lets","locate","locates","located","look","looks",
+  "looked","make","makes","made","mean","means","meant","measure","measures",
+  "measured","move","moves","moved","need","needs","needed","note","notes",
+  "noted","occur","occurs","occurred","produce","produces","produced","provide",
+  "provides","provided","reach","reaches","reached","reduce","reduces",
+  "reduced","refer","refers","referred","reflect","reflects","reflected",
+  "relate","relates","related","release","releases","released","remain",
+  "remains","remained","remember","remembers","remembered","represent",
+  "represents","represented","require","requires","required","result",
+  "results","resulted","rotate","rotates","rotated","say","says","said","see",
+  "sees","saw","seem","seems","seemed","select","selects","selected","show",
+  "shows","showed","solve","solves","solved","start","starts","started",
+  "state","states","stated","stay","stays","stayed","store","stores","stored",
+  "study","studies","studied","take","takes","took","teach","teaches","taught",
+  "tell","tells","told","tend","tends","tended","travel","travels","travelled",
+  "turn","turns","turned","understand","understands","understood","use","uses",
+  "used","vary","varies","varied","want","wants","wanted","work","works",
+  "worked","write","writes","wrote","was","were","can","could","will","would",
+  "shall","should","may","might","must",
+]);
+
+// "subject + verb" patterns that mark a declarative prose sentence.
+const DECLARATIVE_VERBS =
+  "is|are|was|were|has|have|had|can|could|will|would|should|may|might|must|" +
+  "means|refers|includes|contains|consists|describes|explains|occurs|happens|" +
+  "produces|causes|allows|enables|requires|involves|represents|provides|forms|" +
+  "makes|absorbs|releases|converts|depends|equals|measures|determines|affects|" +
+  "changes|moves|carries|uses|helps|shows|gives|teaches|remembers|builds|" +
+  "creates|adds|selects|chooses|indicates|results|leads|increases|decreases|" +
+  "remains|becomes|protects|stores|conducts|emits|reflects|travels|rotates";
+
+const DECLARATIVE_RE = new RegExp(
+  `[A-Za-z][\\w'-]*\\s+(?:${DECLARATIVE_VERBS})\\b`,
+  "i",
+);
+
+// Lines that are headings, bullets, UI labels or diagrams rather than prose.
+const NON_PROSE_RE =
+  /(->|=>|→|←|•|▪|◦|‣|{|}|\||https?:\/\/|www\.|\b(?:click|tap|sign in|log in|log out|sign up)\b)/i;
+
+function isProseSentence(sentence: string): boolean {
+  if (NON_PROSE_RE.test(sentence)) return false;
+
+  // Real prose ends with terminal punctuation; headings, UI labels and spec
+  // bullets almost never do.
+  if (!/[.!?;:]["')\]]?$/.test(sentence.trim())) return false;
+
+  const tokens = words(sentence);
+  if (tokens.length === 0) return false;
+
+  // A sentence should not begin with a bare verb (imperative / fragment).
+  const first = tokens[0].toLowerCase().replace(/[^a-z]/g, "");
+  if (VERBS.has(first)) return false;
+
+  // Require at least one subject–verb pair somewhere in the sentence.
+  return DECLARATIVE_RE.test(sentence);
+}
+
 function splitSentences(text: string): string[] {
   return text
     .split(/\n{2,}|\n/)
@@ -56,7 +140,8 @@ function splitSentences(text: string): string[] {
       if (w.length < 8) return false;
       const content = w.filter((x) => !STOP_WORDS.has(x.toLowerCase()));
       return content.length >= 4;
-    });
+    })
+    .filter(isProseSentence);
 }
 
 function isContentWord(word: string): boolean {
@@ -72,15 +157,22 @@ function titleCaseMatch(sentence: string): string | null {
   return match ? match[1].trim() : null;
 }
 
+function cleanTerm(term: string): string {
+  return term
+    .replace(/^(?:the|a|an)\s+/i, "")
+    .replace(/\s+(?:which|that|who)$/i, "")
+    .trim();
+}
+
 function isDefinition(sentence: string): { term: string; meaning: string } | null {
   const called = sentence.match(/^(.{2,60}?)\s+(?:is|are)\s+(?:called|known as|defined as|referred to as)\s+(.{3,160})/i);
-  if (called) return { term: called[1].trim(), meaning: called[2].trim() };
+  if (called) return { term: cleanTerm(called[1]), meaning: called[2].trim() };
 
   const plain = sentence.match(/^(.{2,60}?)\s+(?:is|are)\s+(?:the|a|an)\s+(.{3,160})/i);
-  if (plain) return { term: plain[1].trim(), meaning: plain[2].trim() };
+  if (plain) return { term: cleanTerm(plain[1]), meaning: plain[2].trim() };
 
   const refers = sentence.match(/^(.{2,60}?)\s+(?:refers to|means|denotes)\s+(.{3,160})/i);
-  if (refers) return { term: refers[1].trim(), meaning: refers[2].trim() };
+  if (refers) return { term: cleanTerm(refers[1]), meaning: refers[2].trim() };
 
   return null;
 }
@@ -119,11 +211,29 @@ function isNumericTerm(value: string): boolean {
   return /^[0-9]/.test(value.trim());
 }
 
+const FUNCTION_WORDS = new Set([
+  "every","each","many","some","all","any","most","other","another","such",
+  "both","several","few","none","also","then","thus","hence","however",
+  "therefore","during","among","through","within","without","because","while",
+  "after","before","between","under","above","first","second","third",
+  "finally","the","this","these","those","that","there","their","they","them",
+  "he","she","it","we","you","our","your","its","one","two","three","new",
+  "process","number","example","figure","table","following","given","called",
+  "known","used","uses","using","form","forms","type","types","part","parts",
+]);
+
 function pickTarget(terms: string[]): string | undefined {
-  const word = terms.find(
-    (term) => !isNumericTerm(term) && /[A-Za-z]{4,}/.test(term),
+  const isGoodTerm = (term: string) => {
+    if (isNumericTerm(term) || !/[A-Za-z]{4,}/.test(term)) return false;
+    const lower = term.toLowerCase().replace(/[^a-z]/g, "");
+    if (FUNCTION_WORDS.has(lower) || STOP_WORDS.has(lower)) return false;
+    if (lower.endsWith("ly")) return false;
+    return true;
+  };
+  return (
+    terms.find(isGoodTerm) ??
+    terms.find((term) => isNumericTerm(term) && term.length > 1)
   );
-  return word ?? terms[0];
 }
 
 function pickDistractors(
@@ -403,7 +513,7 @@ export function generateWorksheet(
 
 export function countAvailable(text: string): number {
   const sentences = splitSentences(text);
-  const terms = salientTerms(text);
+  if (sentences.length === 0) return 0;
   const definitions = sentences.filter((s) => isDefinition(s) !== null).length;
-  return Math.max(sentences.length * 2 + definitions, terms.length);
+  return sentences.length * 2 + definitions;
 }

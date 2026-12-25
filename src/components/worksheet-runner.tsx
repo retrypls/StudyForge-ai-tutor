@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lightbulb, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { clearDraft, loadDraft, saveDraft } from "@/lib/worksheet-draft";
 
 export type RunnerQuestion = {
   id: string;
@@ -55,6 +56,34 @@ export function WorksheetRunner({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [startedAt] = useState(() => Date.now());
+  const [restoring, setRestoring] = useState(true);
+  const hydrated = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    void loadDraft(worksheet.id).then((draft) => {
+      if (!active) return;
+      if (draft) {
+        setAnswers(draft.answers ?? {});
+        setChecked(draft.checked ?? {});
+      }
+      hydrated.current = true;
+      setRestoring(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [worksheet.id]);
+
+  useEffect(() => {
+    if (!hydrated.current) return;
+    void saveDraft({
+      worksheetId: worksheet.id,
+      answers,
+      checked,
+      updatedAt: Date.now(),
+    });
+  }, [answers, checked, worksheet.id]);
 
   const answeredCount = useMemo(
     () => questions.filter((question) => answers[question.id]).length,
@@ -124,6 +153,7 @@ export function WorksheetRunner({
     }
 
     toast.success(`Scored ${data.review.percentage}%`);
+    void clearDraft(worksheet.id);
     router.push(`/results/${data.attempt.id}`);
   }
 
@@ -142,7 +172,9 @@ export function WorksheetRunner({
       <div className="space-y-2">
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span>
-            {answeredCount} of {questions.length} answered
+            {restoring
+              ? "Restoring saved answers…"
+              : `${answeredCount} of ${questions.length} answered`}
           </span>
         </div>
         <Progress
