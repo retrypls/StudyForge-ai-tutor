@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { AppNav, BrandMark } from "@/components/app-nav";
 import { UserMenu } from "@/components/user-menu";
+import { AmbientMusic } from "@/components/ambient-music";
 
 export default async function AppLayout({
   children,
@@ -42,6 +43,7 @@ export default async function AppLayout({
         </aside>
 
         <main className="min-w-0 flex-1 pb-16">{children}</main>
+        <AmbientMusic />
       </div>
     </div>
   );
