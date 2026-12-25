@@ -29,8 +29,27 @@ function words(sentence: string): string[] {
 function splitSentences(text: string): string[] {
   return text
     .split(/\n{2,}|\n/)
-    .flatMap((block) => block.split(/(?<=[.!?;:])\s+(?=[A-Z0-9"'(])/))
-    .map((s) => s.replace(/\s+/g, " ").trim())
+    .flatMap((block) =>
+      block
+        // OCR and PDF text often run sentences together without a space.
+        .replace(/([.!?;:])(?=[A-Z0-9])/g, "$1 ")
+        .split(/(?<=[.!?;:])\s+(?=[A-Z0-9"'(])/),
+    )
+    .flatMap((sentence) => {
+      const clean = sentence.replace(/\s+/g, " ").trim();
+      if (clean.length <= 320) return [clean];
+      // Break a very long block into sentence-sized chunks.
+      const parts = clean.split(/(?<=[.!?;:])\s*/).filter(Boolean);
+      if (parts.length <= 1) {
+        const words = clean.split(" ");
+        const chunks: string[] = [];
+        for (let i = 0; i < words.length; i += 40) {
+          chunks.push(words.slice(i, i + 40).join(" "));
+        }
+        return chunks;
+      }
+      return parts;
+    })
     .filter((s) => s.length >= 45 && s.length <= 320 && /[A-Za-z]{4,}/.test(s))
     .filter((s) => {
       const w = words(s);

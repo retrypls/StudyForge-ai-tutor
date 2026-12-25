@@ -3,7 +3,14 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactCompiler: true,
   cacheComponents:false,
-  serverExternalPackages: ["pdfjs-dist", "pdf-parse", "mammoth", "jszip"],
+  serverExternalPackages: [
+    "pdfjs-dist",
+    "pdf-parse",
+    "mammoth",
+    "jszip",
+    "tesseract.js",
+    "tesseract.js-core",
+  ],
   images: {
     unoptimized: process.env.NODE_ENV === 'development',
     remotePatterns: [

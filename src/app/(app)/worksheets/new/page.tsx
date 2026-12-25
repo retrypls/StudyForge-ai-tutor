@@ -47,6 +47,7 @@ export default function NewWorksheetPage() {
   const [mode, setMode] = useState<"test" | "practice">("practice");
 
   const [pastedText, setPastedText] = useState("");
+  const [pastedSourceType, setPastedSourceType] = useState("text");
   const [uploading, setUploading] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,10 +58,8 @@ export default function NewWorksheetPage() {
     if (!response.ok) return;
     const data = await response.json();
     setMaterials(data.materials as Material[]);
-    if (!materialId && data.materials.length) {
-      setMaterialId(data.materials[0].id);
-    }
-  }, [materialId]);
+    setMaterialId((current) => current || (data.materials[0]?.id ?? ""));
+  }, []);
 
   useEffect(() => {
     void loadMaterials();
@@ -70,6 +69,32 @@ export default function NewWorksheetPage() {
     setUploading(true);
     setError(null);
     setWarning(null);
+
+    const isImage = file.type.startsWith("image/");
+
+    if (isImage) {
+      const form = new FormData();
+      form.append("file", file);
+
+      const response = await fetch("/api/ocr", { method: "POST", body: form });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        setError(
+          data.error ?? "We could not read that image. Try a clearer picture or paste the text.",
+        );
+        setUploading(false);
+        return;
+      }
+
+      setPastedText(data.text ?? "");
+      setPastedSourceType("image");
+      setWarning(
+        `Text read from the image with ${data.confidence}% confidence. Correct it below, then save it as your material.`,
+      );
+      setUploading(false);
+      return;
+    }
 
     const form = new FormData();
     form.append("file", file);
@@ -102,6 +127,7 @@ export default function NewWorksheetPage() {
     form.append("text", pastedText);
     form.append("title", title || "Pasted notes");
     form.append("subject", subject);
+    form.append("sourceType", pastedSourceType);
 
     const response = await fetch("/api/materials", { method: "POST", body: form });
     const data = await response.json().catch(() => ({}));
@@ -115,7 +141,9 @@ export default function NewWorksheetPage() {
 
     toast.success("Material added");
     setPastedText("");
+    setPastedSourceType("text");
     setMaterialId(data.material.id);
+    setWarning(null);
     await loadMaterials();
     setUploading(false);
   }
@@ -204,7 +232,7 @@ export default function NewWorksheetPage() {
                 )}
               </Button>
               <p className="text-xs text-muted-foreground">
-                Images are not read automatically — paste the text below instead.
+                Images are read with OCR — you can correct the text afterwards.
               </p>
             </div>
 

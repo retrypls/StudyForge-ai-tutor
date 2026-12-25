@@ -35,9 +35,10 @@ export async function POST(request: Request) {
   const title = String(form.get("title") ?? "").trim();
   const subject = String(form.get("subject") ?? "General").trim() || "General";
   const file = form.get("file");
+  const requestedSourceType = String(form.get("sourceType") ?? "").trim();
 
   let text = String(form.get("text") ?? "").trim();
-  let sourceType = "text";
+  let sourceType = requestedSourceType || "text";
   let warning: string | undefined;
 
   if (file instanceof File && file.size > 0) {

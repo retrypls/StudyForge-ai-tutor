@@ -3,6 +3,7 @@ import path from "node:path";
 import JSZip from "jszip";
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
+import { extractTextFromImage, isOcrAvailable } from "./ocr";
 
 export type SourceType = "pdf" | "docx" | "pptx" | "text" | "image";
 
@@ -98,11 +99,29 @@ export async function extractText(
   const sourceType = detectSourceType(filename, mimeType);
 
   if (sourceType === "image") {
+    if (!isOcrAvailable()) {
+      return {
+        text: "",
+        sourceType,
+        warning:
+          "OCR is not available on this server. Paste or type the text from the image below and we will build the worksheet from it.",
+      };
+    }
+
+    const ocr = await extractTextFromImage(buffer);
+    if (ocr.text.length < 40) {
+      return {
+        text: ocr.text,
+        sourceType,
+        warning:
+          "We could not read much text from that image. A clearer or larger picture will work better, or you can paste the text instead.",
+      };
+    }
+
     return {
-      text: "",
+      text: ocr.text,
       sourceType,
-      warning:
-        "Images are not read automatically. Paste or type the text from the image below and we will build the worksheet from it.",
+      warning: `Text read from the image with ${ocr.confidence}% confidence. Check it before you build the worksheet.`,
     };
   }
 
