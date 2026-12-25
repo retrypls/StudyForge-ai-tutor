@@ -1,7 +1,7 @@
 import { createWorker } from "tesseract.js";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { existsSync } from "node:fs";
+import fs from "node:fs";
 
 const require = createRequire(import.meta.url);
 
@@ -23,7 +23,7 @@ async function getWorker() {
 }
 
 export function isOcrAvailable(): boolean {
-  return existsSync(path.join(LANG_DIR, "eng.traineddata.gz"));
+  return fs.existsSync(path.join(LANG_DIR, "eng.traineddata.gz"));
 }
 
 export interface OcrResult {
@@ -36,9 +36,7 @@ export async function extractTextFromImage(
 ): Promise<OcrResult> {
   const worker = (await getWorker()) as {
     recognize: (image: Buffer) => Promise<{ data: { text?: string; confidence?: number } }>;
-    terminate: () => Promise<unknown>;
   };
-
   const { data } = await worker.recognize(buffer);
   return {
     text: (data.text ?? "")
