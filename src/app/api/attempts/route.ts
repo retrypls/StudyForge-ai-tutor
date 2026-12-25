@@ -13,6 +13,7 @@ const submitSchema = z.object({
   worksheetId: z.string().uuid(),
   durationSeconds: z.coerce.number().int().min(0).max(60 * 60 * 6).optional(),
   answers: z.record(z.string(), z.union([z.string(), z.record(z.string(), z.string())])),
+  hintsUsed: z.record(z.string(), z.coerce.number().int().min(0).max(10)).optional(),
 });
 
 export async function GET() {
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { worksheetId, durationSeconds, answers } = parsed.data;
+  const { worksheetId, durationSeconds, answers, hintsUsed } = parsed.data;
 
   const [row] = await db
     .select()
@@ -87,6 +88,16 @@ export async function POST(request: Request) {
 
     const given = answers[item.id];
     const correct = gradeAnswer(generated, given);
+    const hintsForQuestion =
+      row.mode === "practice" ? Math.min(hintsUsed?.[item.id] ?? 0, 2) : 0;
+    const maxMarks = 3;
+    const marks = !correct
+      ? 0
+      : hintsForQuestion === 0
+        ? 3
+        : hintsForQuestion === 1
+          ? 2
+          : 1;
 
     return {
       questionId: item.id,
@@ -99,6 +110,9 @@ export async function POST(request: Request) {
       expected: item.answer,
       explanation: item.explanation ?? "",
       hint: item.hint ?? "",
+      marks,
+      maxMarks,
+      hintsUsed: hintsForQuestion,
       mode: row.mode,
     };
   });

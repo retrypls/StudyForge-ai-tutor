@@ -10,6 +10,9 @@ export interface GradedAnswer {
   type: string;
   explanation: string;
   hint: string;
+  marks?: number;
+  maxMarks?: number;
+  hintsUsed?: number;
 }
 
 function normalize(value: string): string {
@@ -100,9 +103,14 @@ export function buildReview(
   questions: { questionId: string; type: string }[],
   graded: GradedAnswer[],
 ): PerformanceReview {
-  const total = questions.length;
   const correct = graded.filter((g) => g.correct).length;
-  const percentage = total === 0 ? 0 : Math.round((correct / total) * 100);
+  const score = graded.reduce(
+    (sum, g) => sum + (g.marks ?? (g.correct ? (g.maxMarks ?? 2) : 0)),
+    0,
+  );
+  const total = graded.reduce((sum, g) => sum + (g.maxMarks ?? 2), 0);
+  const percentage =
+    total === 0 ? 0 : Math.round((score / total) * 100);
 
   const typeMap = new Map<string, { correct: number; total: number }>();
   for (const question of questions) {
@@ -150,8 +158,8 @@ export function buildReview(
     feedback = "Start with a practice run on easier level. The tutor can walk you through the material first.";
 
   return {
-    score: correct * 2,
-    total: total * 2,
+    score,
+    total,
     correct,
     percentage,
     byType,

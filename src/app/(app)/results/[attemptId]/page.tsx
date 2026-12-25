@@ -21,6 +21,9 @@ type GradedAnswer = {
   explanation: string;
   hint: string;
   mode: string;
+  marks?: number;
+  maxMarks?: number;
+  hintsUsed?: number;
 };
 
 function expectedText(expected: Record<string, unknown>): string {
@@ -103,7 +106,8 @@ export default async function ResultsPage({
                 {percentage}%
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                {row.attempt.correct} of {row.attempt.total / 2} questions correct
+                {row.attempt.correct} of {graded.length} questions correct ·{" "}
+                {row.attempt.score}/{row.attempt.total} marks
               </p>
             </div>
             <Button asChild variant="outline">
@@ -168,6 +172,20 @@ export default async function ResultsPage({
                     <p className="whitespace-pre-line font-medium">
                       {index + 1}. {item.prompt}
                     </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pl-6 text-xs">
+                    <span className="rounded-full border px-2 py-0.5 tabular-nums">
+                      {item.marks ??
+                        (item.correct ? (item.maxMarks ?? 2) : 0)}
+                      /{item.maxMarks ?? 2} marks
+                    </span>
+                    {item.hintsUsed ? (
+                      <span className="text-muted-foreground">
+                        {item.hintsUsed} hint
+                        {item.hintsUsed === 1 ? "" : "s"} used
+                      </span>
+                    ) : null}
                   </div>
 
                   <dl className="grid gap-2 pl-6 text-sm sm:grid-cols-2">

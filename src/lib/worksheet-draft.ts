@@ -4,6 +4,7 @@ export type WorksheetDraft = {
   worksheetId: string;
   answers: Record<string, AnswerValue>;
   checked: Record<string, { correct: boolean; hint: string | null }>;
+  hintsUsed: Record<string, number>;
   updatedAt: number;
 };
 

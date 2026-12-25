@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { question, worksheet } from "@/lib/db/app-schema";
 import { getSession } from "@/lib/session";
 import { WorksheetRunner } from "@/components/worksheet-runner";
+import { buildPracticeHints } from "@/lib/practice-hints";
 
 export default async function WorksheetPage({
   params,
@@ -43,7 +44,13 @@ export default async function WorksheetPage({
       prompt: item.prompt,
       options: isMatch ? ((answer.rightOptions as string[]) ?? []) : item.options,
       leftOptions: isMatch ? Object.keys(pairs) : [],
-      hint: isPractice ? item.hint : null,
+      hints: isPractice
+        ? buildPracticeHints({
+            type: item.type,
+            answer: item.answer,
+            hint: item.hint,
+          })
+        : [],
     };
   });
 

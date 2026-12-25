@@ -28,7 +28,7 @@ export type RunnerQuestion = {
   prompt: string;
   options: string[];
   leftOptions: string[];
-  hint: string | null;
+  hints: string[];
 };
 
 export type RunnerWorksheet = {
@@ -53,6 +53,7 @@ export function WorksheetRunner({
   const [checked, setChecked] = useState<
     Record<string, { correct: boolean; hint: string | null }>
   >({});
+  const [hintsUsed, setHintsUsed] = useState<Record<string, number>>({});
   const [checking, setChecking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -67,6 +68,7 @@ export function WorksheetRunner({
       if (draft) {
         setAnswers(draft.answers ?? {});
         setChecked(draft.checked ?? {});
+        setHintsUsed(draft.hintsUsed ?? {});
       }
       hydrated.current = true;
       setRestoring(false);
@@ -82,9 +84,10 @@ export function WorksheetRunner({
       worksheetId: worksheet.id,
       answers,
       checked,
+      hintsUsed,
       updatedAt: Date.now(),
     });
-  }, [answers, checked, worksheet.id]);
+  }, [answers, checked, hintsUsed, worksheet.id]);
 
   const answeredCount = useMemo(
     () => questions.filter((question) => answers[question.id]).length,
@@ -126,9 +129,19 @@ export function WorksheetRunner({
       ...previous,
       [question.id]: {
         correct: Boolean(data.correct),
-        hint: data.hint ?? question.hint ?? null,
+        hint: null,
       },
     }));
+  }
+
+  function revealHint(question: RunnerQuestion) {
+    const available = question.hints.length;
+    if (available === 0) return;
+    setHintsUsed((previous) => {
+      const used = previous[question.id] ?? 0;
+      if (used >= available) return previous;
+      return { ...previous, [question.id]: used + 1 };
+    });
   }
 
   async function submit() {
@@ -142,6 +155,7 @@ export function WorksheetRunner({
         worksheetId: worksheet.id,
         durationSeconds: Math.round((Date.now() - startedAt) / 1000),
         answers,
+        hintsUsed,
       }),
     });
 
@@ -193,6 +207,16 @@ export function WorksheetRunner({
 
       {questions.map((question, index) => {
         const result = checked[question.id];
+        const usedHints = hintsUsed[question.id] ?? 0;
+        const hintsAvailable = question.hints.length;
+        const earnedMarks = result?.correct
+          ? usedHints === 0
+            ? 3
+            : usedHints === 1
+              ? 2
+              : 1
+          : 0;
+        const revealedHints = question.hints.slice(0, usedHints);
 
         return (
           <Card key={question.id}>
@@ -314,6 +338,30 @@ export function WorksheetRunner({
                         "Check answer"
                       )}
                     </Button>
+
+                    {!result?.correct && hintsAvailable > 0 ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => revealHint(question)}
+                        disabled={usedHints >= hintsAvailable}
+                      >
+                        <Lightbulb aria-hidden="true" />
+                        {usedHints >= hintsAvailable
+                          ? "No more hints"
+                          : usedHints === 0
+                            ? "Show hint"
+                            : "Show next hint"}
+                      </Button>
+                    ) : null}
+
+                    <span className="text-xs text-muted-foreground">
+                      {hintsAvailable > 0
+                        ? `Hints used: ${usedHints} of ${hintsAvailable}`
+                        : "No hints for this question"}
+                    </span>
+
                     {result ? (
                       <span
                         className={
@@ -322,21 +370,45 @@ export function WorksheetRunner({
                             : "text-sm font-medium text-destructive"
                         }
                       >
-                        {result.correct ? "Correct" : "Not quite"}
+                        {result.correct
+                          ? `Correct · ${earnedMarks}/3 marks`
+                          : "Not quite"}
                       </span>
                     ) : null}
                   </div>
 
-                  {result && !result.correct && result.hint ? (
-                    <p className="flex items-start gap-2 rounded-lg bg-muted p-3 text-sm">
-                      <Lightbulb
-                        className="mt-0.5 size-4 shrink-0 text-primary"
-                        aria-hidden="true"
-                      />
-                      <span>
-                        <span className="font-medium">Hint: </span>
-                        {result.hint}
-                      </span>
+                  {revealedHints.length > 0 && !result?.correct ? (
+                    <ul className="space-y-2">
+                      {revealedHints.map((hint, hintIndex) => (
+                        <li
+                          key={hintIndex}
+                          className="flex items-start gap-2 rounded-lg bg-muted p-3 text-sm"
+                        >
+                          <Lightbulb
+                            className="mt-0.5 size-4 shrink-0 text-primary"
+                            aria-hidden="true"
+                          />
+                          <span>
+                            <span className="font-medium">
+                              Hint {hintIndex + 1}:{" "}
+                            </span>
+                            {hint}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+
+                  {result?.correct && usedHints > 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      You earned {earnedMarks}/3 marks because you used{" "}
+                      {usedHints} hint{usedHints === 1 ? "" : "s"}.
+                    </p>
+                  ) : null}
+
+                  {result && !result.correct ? (
+                    <p className="text-sm text-muted-foreground">
+                      Not quite. Use a hint to narrow it down, then try again.
                     </p>
                   ) : null}
                 </div>
