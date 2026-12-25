@@ -1,10 +1,31 @@
 import { NextResponse } from "next/server";
-import { asc, eq } from "drizzle-orm";
+import { asc, and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { question, worksheet } from "@/lib/db/app-schema";
 import { requireUser } from "@/lib/session";
 
 export const runtime = "nodejs";
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  const user = await requireUser();
+  if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+
+  const { id } = await context.params;
+
+  const deleted = await db
+    .delete(worksheet)
+    .where(and(eq(worksheet.id, id), eq(worksheet.userId, user.id)))
+    .returning({ id: worksheet.id });
+
+  if (deleted.length === 0) {
+    return NextResponse.json({ error: "Worksheet not found" }, { status: 404 });
+  }
+
+  return NextResponse.json({ ok: true });
+}
 
 export async function GET(
   request: Request,

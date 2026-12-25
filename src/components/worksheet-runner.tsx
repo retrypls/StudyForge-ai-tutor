@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/worksheet-draft";
+import { DeleteWorksheetButton } from "@/components/delete-worksheet-button";
 
 export type RunnerQuestion = {
   id: string;
@@ -161,12 +162,20 @@ export function WorksheetRunner({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-semibold">{worksheet.title}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {worksheet.subject} · {worksheet.difficulty} ·{" "}
-          {isPractice ? "practice mode with hints" : "test mode"}
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-semibold">{worksheet.title}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {worksheet.subject} · {worksheet.difficulty} ·{" "}
+            {isPractice ? "practice mode with hints" : "test mode"}
+          </p>
+        </div>
+        <DeleteWorksheetButton
+          worksheetId={worksheet.id}
+          title={worksheet.title}
+          redirectTo="/dashboard"
+          label="Delete"
+        />
       </div>
 
       <div className="space-y-2">

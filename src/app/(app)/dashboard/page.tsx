@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ProfileSetup } from "@/components/profile-setup";
 import { ScoreBadge } from "@/components/score-badge";
+import { DeleteWorksheetButton } from "@/components/delete-worksheet-button";
 
 export default async function DashboardPage() {
   const session = await getSession();
@@ -149,12 +150,18 @@ export default async function DashboardPage() {
                     {row.mode}
                   </p>
                 </div>
-                <Button asChild variant="outline" size="sm">
-                  <Link href={`/worksheets/${row.id}`}>
-                    Open
-                    <ArrowRight className="ml-2 size-4" aria-hidden="true" />
-                  </Link>
-                </Button>
+                <div className="flex items-center gap-1">
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={`/worksheets/${row.id}`}>
+                      Open
+                      <ArrowRight className="ml-2 size-4" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                  <DeleteWorksheetButton
+                    worksheetId={row.id}
+                    title={row.title}
+                  />
+                </div>
               </li>
             ))}
           </ul>
