@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileUp, Loader2, Sparkles } from "lucide-react";
+import { FileUp, Loader2, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Textarea } from "@/components/ui/textarea";
+import { DeleteMaterialButton } from "@/components/delete-material-button";
 import {
   Select,
   SelectContent,
@@ -24,6 +25,7 @@ type Material = {
   sourceType: string;
   subject: string;
   length: number;
+  files: string[];
 };
 
 const DIFFICULTIES = [
@@ -48,6 +50,7 @@ export default function NewWorksheetPage() {
 
   const [pastedText, setPastedText] = useState("");
   const [pastedSourceType, setPastedSourceType] = useState("text");
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,65 +60,85 @@ export default function NewWorksheetPage() {
     const response = await fetch("/api/materials");
     if (!response.ok) return;
     const data = await response.json();
-    setMaterials(data.materials as Material[]);
-    setMaterialId((current) => current || (data.materials[0]?.id ?? ""));
+    const list = data.materials as Material[];
+    setMaterials(list);
+    setMaterialId((current) =>
+      list.some((item) => item.id === current)
+        ? current
+        : (list[0]?.id ?? ""),
+    );
   }, []);
 
   useEffect(() => {
     void loadMaterials();
   }, [loadMaterials]);
 
-  async function uploadFile(file: File) {
+  function addFiles(fileList: FileList | null) {
+    if (!fileList) return;
+    const incoming = Array.from(fileList);
+    if (incoming.length === 0) return;
+    setPendingFiles((current) => {
+      const seen = new Set(current.map((file) => `${file.name}:${file.size}`));
+      const next = [...current];
+      for (const file of incoming) {
+        const key = `${file.name}:${file.size}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          next.push(file);
+        }
+      }
+      return next;
+    });
+  }
+
+  function removePendingFile(index: number) {
+    setPendingFiles((current) => current.filter((_, i) => i !== index));
+  }
+
+  async function uploadFiles() {
+    if (pendingFiles.length === 0) return;
+
     setUploading(true);
     setError(null);
     setWarning(null);
 
-    const isImage = file.type.startsWith("image/");
+    const form = new FormData();
+    for (const file of pendingFiles) form.append("file", file);
+    form.append(
+      "title",
+      pendingFiles.length === 1
+        ? pendingFiles[0].name.replace(/\.[^.]+$/, "")
+        : `${pendingFiles[0].name.replace(/\.[^.]+$/, "")} and ${pendingFiles.length - 1} more`,
+    );
+    form.append("subject", subject);
 
-    if (isImage) {
-      const form = new FormData();
-      form.append("file", file);
-
-      const response = await fetch("/api/ocr", { method: "POST", body: form });
+    try {
+      const response = await fetch("/api/materials", {
+        method: "POST",
+        body: form,
+      });
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         setError(
-          data.error ?? "We could not read that image. Try a clearer picture or paste the text.",
+          data.warning ?? data.error ?? "We could not read those files. Try another set.",
         );
-        setUploading(false);
+        if (data.warning) setWarning(data.warning);
         return;
       }
 
-      setPastedText(data.text ?? "");
-      setPastedSourceType("image");
-      setWarning(
-        `Text read from the image with ${data.confidence}% confidence. Correct it below, then save it as your material.`,
+      toast.success(
+        pendingFiles.length > 1
+          ? `${pendingFiles.length} files added`
+          : "Material added",
       );
+      setMaterialId(data.material.id);
+      setWarning(data.warning ?? null);
+      setPendingFiles([]);
+      await loadMaterials();
+    } finally {
       setUploading(false);
-      return;
     }
-
-    const form = new FormData();
-    form.append("file", file);
-    form.append("title", file.name.replace(/\.[^.]+$/, ""));
-    form.append("subject", subject);
-
-    const response = await fetch("/api/materials", { method: "POST", body: form });
-    const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      setError(data.warning ?? data.error ?? "We could not read that file. Try another one.");
-      if (data.warning) setWarning(data.warning);
-      setUploading(false);
-      return;
-    }
-
-    toast.success("Material added");
-    setMaterialId(data.material.id);
-    setWarning(data.warning ?? null);
-    setUploading(false);
-    await loadMaterials();
   }
 
   async function savePastedText() {
@@ -205,11 +228,11 @@ export default function NewWorksheetPage() {
               <input
                 ref={fileInput}
                 type="file"
+                multiple
                 accept=".pdf,.docx,.pptx,.txt,.md,image/*"
                 className="hidden"
                 onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) void uploadFile(file);
+                  addFiles(event.target.files);
                   event.target.value = "";
                 }}
               />
@@ -219,22 +242,75 @@ export default function NewWorksheetPage() {
                 onClick={() => fileInput.current?.click()}
                 disabled={uploading}
               >
-                {uploading ? (
-                  <>
-                    <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
-                    Reading…
-                  </>
-                ) : (
-                  <>
-                    <FileUp className="mr-2 size-4" aria-hidden="true" />
-                    Upload PDF, document or presentation
-                  </>
-                )}
+                <FileUp className="mr-2 size-4" aria-hidden="true" />
+                Add files
               </Button>
               <p className="text-xs text-muted-foreground">
-                Images are read with OCR — you can correct the text afterwards.
+                Choose one or more PDFs, documents, presentations or photos.
+                Images are read with OCR.
               </p>
             </div>
+
+            {pendingFiles.length > 0 ? (
+              <div className="space-y-3">
+                <ul className="space-y-2">
+                  {pendingFiles.map((file, index) => (
+                    <li
+                      key={`${file.name}:${file.size}:${index}`}
+                      className="flex items-center justify-between gap-3 rounded-lg border bg-muted/30 px-3 py-2"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">
+                          {file.name}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {(file.size / 1024).toFixed(0)} KB
+                        </span>
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => removePendingFile(index)}
+                        disabled={uploading}
+                        aria-label={`Remove ${file.name}`}
+                      >
+                        <X className="text-destructive" aria-hidden="true" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    type="button"
+                    onClick={uploadFiles}
+                    disabled={uploading}
+                  >
+                    {uploading ? (
+                      <>
+                        <Loader2
+                          className="mr-2 size-4 animate-spin"
+                          aria-hidden="true"
+                        />
+                        Reading…
+                      </>
+                    ) : (
+                      `Add ${pendingFiles.length} ${
+                        pendingFiles.length === 1 ? "file" : "files"
+                      } as material`
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setPendingFiles([])}
+                    disabled={uploading}
+                  >
+                    Clear
+                  </Button>
+                </div>
+              </div>
+            ) : null}
 
             <div className="space-y-2">
               <Label htmlFor="pasted">Or paste your notes</Label>
@@ -264,18 +340,43 @@ export default function NewWorksheetPage() {
         {materials.length > 0 ? (
           <div className="space-y-2">
             <Label htmlFor="material">Material</Label>
-            <Select value={materialId} onValueChange={setMaterialId}>
-              <SelectTrigger id="material" className="w-full sm:w-96">
-                <SelectValue placeholder="Choose the material to use" />
-              </SelectTrigger>
-              <SelectContent>
-                {materials.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.title} · {item.sourceType}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex items-center gap-2">
+              <Select value={materialId} onValueChange={setMaterialId}>
+                <SelectTrigger id="material" className="w-full sm:w-96">
+                  <SelectValue placeholder="Choose the material to use" />
+                </SelectTrigger>
+                <SelectContent>
+                  {materials.map((item) => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.title} · {item.sourceType}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {materialId ? (
+                <DeleteMaterialButton
+                  materialId={materialId}
+                  title={
+                    materials.find((item) => item.id === materialId)?.title ??
+                    "this material"
+                  }
+                  onDeleted={() => {
+                    setMaterialId("");
+                    void loadMaterials();
+                  }}
+                />
+              ) : null}
+            </div>
+            {(() => {
+              const selected = materials.find((item) => item.id === materialId);
+              return selected?.files?.length ? (
+                <p className="text-xs text-muted-foreground">
+                  {selected.files.length}{" "}
+                  {selected.files.length === 1 ? "file" : "files"}:{" "}
+                  {selected.files.join(", ")}
+                </p>
+              ) : null;
+            })()}
           </div>
         ) : null}
       </section>

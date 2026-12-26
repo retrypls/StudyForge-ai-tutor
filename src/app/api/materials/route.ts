@@ -18,6 +18,7 @@ export async function GET() {
       sourceType: material.sourceType,
       subject: material.subject,
       length: sql<number>`length(${material.text})`,
+      files: material.files,
       createdAt: material.createdAt,
     })
     .from(material)
@@ -34,31 +35,48 @@ export async function POST(request: Request) {
   const form = await request.formData();
   const title = String(form.get("title") ?? "").trim();
   const subject = String(form.get("subject") ?? "General").trim() || "General";
-  const file = form.get("file");
+  const files = form
+    .getAll("file")
+    .filter((entry): entry is File => entry instanceof File && entry.size > 0);
   const requestedSourceType = String(form.get("sourceType") ?? "").trim();
 
   let text = String(form.get("text") ?? "").trim();
   let sourceType = requestedSourceType || "text";
-  let warning: string | undefined;
+  const warnings: string[] = [];
+  const fileNames: string[] = [];
 
-  if (file instanceof File && file.size > 0) {
-    const buffer = Buffer.from(await file.arrayBuffer());
-    try {
-      const result = await extractText(buffer, file.name, file.type);
-      text = result.text.trim();
-      sourceType = result.sourceType;
-      warning = result.warning;
-    } catch (error) {
-      console.error("material extraction failed", error);
-      return NextResponse.json(
-        {
-          error:
-            "We could not read that file. Try a PDF, DOCX, PPTX or text file, or paste the text below.",
-        },
-        { status: 400 },
-      );
+  if (files.length > 0) {
+    const parts: string[] = [];
+    for (const file of files) {
+      const buffer = Buffer.from(await file.arrayBuffer());
+      try {
+        const result = await extractText(buffer, file.name, file.type);
+        const body = result.text.trim();
+        if (body) {
+          parts.push(
+            files.length > 1
+              ? `# ${file.name.replace(/\.[^.]+$/, "")}\n\n${body}`
+              : body,
+          );
+          fileNames.push(file.name);
+        }
+        if (result.warning) warnings.push(`${file.name}: ${result.warning}`);
+        if (file === files[0]) sourceType = result.sourceType;
+      } catch (error) {
+        console.error("material extraction failed", file.name, error);
+        return NextResponse.json(
+          {
+            error: `We could not read “${file.name}”. Try a PDF, DOCX, PPTX or text file, or paste the text instead.`,
+          },
+          { status: 400 },
+        );
+      }
     }
+    text = parts.join("\n\n").trim();
+    if (files.length > 1) sourceType = "mixed";
   }
+
+  const warning = warnings.length > 0 ? warnings.join(" ") : undefined;
 
   if (text.length < 80) {
     return NextResponse.json(
@@ -81,6 +99,7 @@ export async function POST(request: Request) {
       subject,
       sourceType,
       text,
+      files: fileNames,
     })
     .returning();
 

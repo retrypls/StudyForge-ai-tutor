@@ -37,6 +37,7 @@ export const material = pgTable(
     sourceType: text("source_type").notNull().default("text"),
     subject: text("subject").notNull().default("General"),
     text: text("text").notNull(),
+    files: jsonb("files").$type<string[]>().notNull().default([]),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [index("material_userId_idx").on(table.userId)],

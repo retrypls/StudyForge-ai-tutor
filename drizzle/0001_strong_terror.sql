@@ -1,0 +1,1 @@
+ALTER TABLE "material" ADD COLUMN "files" jsonb DEFAULT '[]'::jsonb NOT NULL;
