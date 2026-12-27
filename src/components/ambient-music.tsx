@@ -6,6 +6,7 @@ const TRACK_URL = "/audio/ambient.wav";
 
 const UNLOCK_EVENTS = [
   "pointerdown",
+  "pointerup",
   "mousedown",
   "touchstart",
   "touchend",
@@ -24,9 +25,13 @@ export function AmbientMusic() {
     let disposed = false;
 
     const tryPlay = () => {
-      if (disposed || !audio.paused) return;
-      const promise = audio.play();
-      if (promise) void promise.catch(() => {});
+      if (disposed) return;
+      try {
+        const promise = audio.play();
+        if (promise) void promise.catch(() => {});
+      } catch {
+        // Some mobile browsers throw synchronously when playback is blocked.
+      }
     };
 
     const onReady = () => tryPlay();
