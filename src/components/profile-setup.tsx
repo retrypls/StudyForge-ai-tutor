@@ -16,10 +16,22 @@ import {
 } from "@/components/ui/select";
 import { GRADES, BOARDS } from "@/lib/ai/syllabus";
 
-export function ProfileSetup() {
+export function ProfileSetup({
+  initialGrade = "10",
+  initialBoard = "CBSE",
+  hasProfile = false,
+}: {
+  initialGrade?: string;
+  initialBoard?: string;
+  hasProfile?: boolean;
+}) {
   const router = useRouter();
-  const [grade, setGrade] = useState("10");
-  const [board, setBoard] = useState("CBSE");
+  const [grade, setGrade] = useState(String(initialGrade));
+  const [board, setBoard] = useState(
+    (BOARDS as readonly string[]).includes(initialBoard)
+      ? initialBoard
+      : "CBSE",
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,26 +40,42 @@ export function ProfileSetup() {
     setError(null);
     setPending(true);
 
-    const response = await fetch("/api/profile", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ grade: Number(grade), board }),
-    });
+    try {
+      const response = await fetch("/api/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ grade: Number(grade), board }),
+      });
 
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      setError(data.error ?? "We could not save your profile. Try again.");
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setError(data.error ?? "We could not save your profile. Try again.");
+        return;
+      }
+
+      toast.success(hasProfile ? "Grade and board updated" : "Profile saved");
+      router.refresh();
+    } catch {
+      setError("Check your connection and try again.");
+    } finally {
       setPending(false);
-      return;
     }
-
-    toast.success("Profile saved");
-    router.refresh();
   }
 
   return (
     <Card>
-      <CardContent>
+      <CardContent className="space-y-4">
+        <div>
+          <h2 className="font-display text-lg font-semibold">
+            {hasProfile ? "Your grade and board" : "Set your grade and board"}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {hasProfile
+              ? "Change these any time — worksheets and the tutor will use your latest choice."
+              : "We use this to match worksheets and the tutor to your syllabus."}
+          </p>
+        </div>
+
         <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-4">
           <div className="space-y-2">
             <Label htmlFor="grade">Grade</Label>
@@ -87,6 +115,8 @@ export function ProfileSetup() {
                 <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
                 Saving…
               </>
+            ) : hasProfile ? (
+              "Save changes"
             ) : (
               "Save profile"
             )}

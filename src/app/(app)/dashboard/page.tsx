@@ -79,7 +79,13 @@ export default async function DashboardPage() {
         </p>
       </div>
 
-      {!studentProfile ? <ProfileSetup /> : null}
+      <div id="profile" className="scroll-mt-24">
+        <ProfileSetup
+          initialGrade={studentProfile?.grade}
+          initialBoard={studentProfile?.board}
+          hasProfile={Boolean(studentProfile)}
+        />
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
