@@ -3,6 +3,7 @@ import { getSession } from "@/lib/session";
 import { AppNav, BrandMark } from "@/components/app-nav";
 import { UserMenu } from "@/components/user-menu";
 import { AmbientMusic } from "@/components/ambient-music";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export default async function AppLayout({
   children,
@@ -20,8 +21,11 @@ export default async function AppLayout({
       <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4">
           <BrandMark />
-          <div className="md:hidden">
-            <UserMenu />
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <div className="md:hidden">
+              <UserMenu />
+            </div>
           </div>
         </div>
       </header>

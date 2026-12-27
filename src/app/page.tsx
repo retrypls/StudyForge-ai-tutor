@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/user-menu";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { getSession } from "@/lib/session";
 
 const features = [
@@ -61,11 +62,12 @@ export default async function Home() {
             <Sparkles className="size-5 text-primary" aria-hidden="true" />
             <span className="font-display text-lg font-semibold">StudyForge</span>
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <Button asChild size="sm">
               <Link href={appHref}>Open the app</Link>
             </Button>
             <UserMenu />
+            <ThemeToggle />
           </div>
         </div>
       </header>
