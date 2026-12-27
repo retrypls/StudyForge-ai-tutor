@@ -125,13 +125,22 @@ export function WorksheetRunner({
       return;
     }
 
+    const correct = Boolean(data.correct);
     setChecked((previous) => ({
       ...previous,
       [question.id]: {
-        correct: Boolean(data.correct),
-        hint: null,
+        correct,
+        hint: data.hint ?? null,
       },
     }));
+
+    if (!correct && data.hint) {
+      setHintsUsed((previous) => {
+        const used = previous[question.id] ?? 0;
+        if (used > 0) return previous;
+        return { ...previous, [question.id]: 1 };
+      });
+    }
   }
 
   function revealHint(question: RunnerQuestion) {

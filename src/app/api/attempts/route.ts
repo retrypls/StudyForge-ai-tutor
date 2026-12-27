@@ -97,8 +97,15 @@ export async function POST(request: Request) {
 
     const given = answers[item.id];
     const correct = gradeAnswer(generated, given);
-    const hintsForQuestion =
+    const submittedHints =
       row.mode === "practice" ? Math.min(hintsUsed?.[item.id] ?? 0, 2) : 0;
+    const hintsForQuestion =
+      row.mode === "practice" &&
+      !correct &&
+      submittedHints === 0 &&
+      item.hint?.trim()
+        ? 1
+        : submittedHints;
     const maxMarks = 3;
     const marks = !correct
       ? 0
