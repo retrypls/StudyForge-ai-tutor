@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import { PwaRegister } from "@/components/pwa-register";
 import { AmbientMusic } from "@/components/ambient-music";
+import { SelectionSound } from "@/components/selection-sound";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -105,6 +106,7 @@ export default function RootLayout({
             <Toaster />
             <PwaRegister />
             <AmbientMusic />
+            <SelectionSound />
             {children}
           </TooltipProvider>
         </ThemeProvider>
