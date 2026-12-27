@@ -9,6 +9,9 @@ import { canonicalSubject } from "@/lib/subjects";
 
 export const runtime = "nodejs";
 
+const MAX_FILES = 10;
+const MAX_FILE_BYTES = 15 * 1024 * 1024;
+
 export async function GET() {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
@@ -34,8 +37,14 @@ export async function POST(request: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  const form = await request.formData();
-  const title = String(form.get("title") ?? "").trim();
+  const form = await request.formData().catch(() => null);
+  if (!form) {
+    return NextResponse.json(
+      { error: "We could not read the upload. Try again." },
+      { status: 400 },
+    );
+  }
+  const title = String(form.get("title") ?? "").trim().slice(0, 160);
   const subjectInput = String(form.get("subject") ?? "").trim();
   const subject = canonicalSubject(subjectInput);
   if (!subject) {
@@ -47,10 +56,24 @@ export async function POST(request: Request) {
   const files = form
     .getAll("file")
     .filter((entry): entry is File => entry instanceof File && entry.size > 0);
-  const requestedSourceType = String(form.get("sourceType") ?? "").trim();
+  if (files.length > MAX_FILES) {
+    return NextResponse.json(
+      { error: `You can add up to ${MAX_FILES} files at a time.` },
+      { status: 400 },
+    );
+  }
+  const oversized = files.find((file) => file.size > MAX_FILE_BYTES);
+  if (oversized) {
+    return NextResponse.json(
+      {
+        error: `“${oversized.name}” is too large. Each file must be 15 MB or smaller.`,
+      },
+      { status: 413 },
+    );
+  }
 
   let text = String(form.get("text") ?? "").trim();
-  let sourceType = requestedSourceType || "text";
+  let sourceType = "text";
   const warnings: string[] = [];
   const fileNames: string[] = [];
   const extracted: { name: string; text: string }[] = [];

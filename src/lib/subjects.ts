@@ -28,9 +28,8 @@ const ALIASES: Record<string, Subject> = {
 
 export function canonicalSubject(value: string): Subject | null {
   const key = value.trim().toLowerCase().replace(/\s+/g, " ");
-  if ((SUBJECTS as readonly string[]).includes(key)) {
-    return SUBJECTS.find((subject) => subject.toLowerCase() === key) ?? null;
-  }
+  const direct = SUBJECTS.find((subject) => subject.toLowerCase() === key);
+  if (direct) return direct;
   return ALIASES[key] ?? null;
 }
 

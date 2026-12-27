@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { attempt, profile, worksheet } from "@/lib/db/app-schema";
@@ -14,7 +15,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default async function UndergradPage() {
   const session = await getSession();
-  const userId = session!.user.id;
+  if (!session?.user) redirect("/auth/sign-in?redirectTo=/undergrad");
+  const userId = session.user.id;
   const [studentProfile] = await db
     .select()
     .from(profile)

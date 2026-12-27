@@ -30,7 +30,12 @@ export function detectSourceType(filename: string, mimeType?: string): SourceTyp
       "application/vnd.openxmlformats-officedocument.presentationml.presentation"
   )
     return "pptx";
-  return "text";
+  if (
+    /\.(txt|text|md|markdown|csv|tsv|json|rtf|log)$/.test(name) ||
+    mimeType?.startsWith("text/")
+  )
+    return "text";
+  throw new Error(`Unsupported file type: ${filename || mimeType || "unknown"}`);
 }
 
 let workerReady = false;
@@ -77,7 +82,7 @@ async function extractPptx(buffer: Buffer): Promise<string> {
   for (const slide of slides) {
     const xml = await zip.file(slide)?.async("string");
     if (!xml) continue;
-    const texts = [...xml.matchAll(/<a:t>([\s\S]*?)<\/a:t>/g)].map((m) =>
+    const texts = [...xml.matchAll(/<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g)].map((m) =>
       m[1]
         .replace(/&amp;/g, "&")
         .replace(/&lt;/g, "<")

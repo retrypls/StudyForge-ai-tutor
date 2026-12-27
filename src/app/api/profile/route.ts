@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  const parsed = profileSchema.safeParse(await request.json());
+  const parsed = profileSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Choose a grade between 8 and 12 and a board." },

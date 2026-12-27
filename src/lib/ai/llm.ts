@@ -25,6 +25,38 @@ function stripCodeFence(value: string): string {
   return (fenced ? fenced[1] : trimmed).trim();
 }
 
+function balancedSlice(content: string, start: number): string | null {
+  const open = content[start];
+  const close = open === "{" ? "}" : "]";
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (let index = start; index < content.length; index += 1) {
+    const char = content[index];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (char === "\\") {
+        escaped = true;
+      } else if (char === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (char === '"') {
+      inString = true;
+      continue;
+    }
+    if (char === open) depth += 1;
+    else if (char === close) {
+      depth -= 1;
+      if (depth === 0) return content.slice(start, index + 1);
+    }
+  }
+  return null;
+}
+
 function parseJsonContent<T>(content: string): T | null {
   const cleaned = stripCodeFence(content);
   const candidates = [cleaned];
@@ -32,11 +64,15 @@ function parseJsonContent<T>(content: string): T | null {
   const objectEnd = cleaned.lastIndexOf("}");
   if (objectStart !== -1 && objectEnd > objectStart) {
     candidates.push(cleaned.slice(objectStart, objectEnd + 1));
+    const balancedObject = balancedSlice(cleaned, objectStart);
+    if (balancedObject) candidates.push(balancedObject);
   }
   const arrayStart = cleaned.indexOf("[");
   const arrayEnd = cleaned.lastIndexOf("]");
   if (arrayStart !== -1 && arrayEnd > arrayStart) {
     candidates.push(cleaned.slice(arrayStart, arrayEnd + 1));
+    const balancedArray = balancedSlice(cleaned, arrayStart);
+    if (balancedArray) candidates.push(balancedArray);
   }
   for (const candidate of candidates) {
     try {

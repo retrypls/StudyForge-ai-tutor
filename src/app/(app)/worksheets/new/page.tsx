@@ -98,16 +98,20 @@ export default function NewWorksheetPage() {
   const [warning, setWarning] = useState<string | null>(null);
 
   const loadMaterials = useCallback(async () => {
-    const response = await fetch("/api/materials");
-    if (!response.ok) return;
-    const data = await response.json();
-    const list = data.materials as Material[];
-    setMaterials(list);
-    setMaterialId((current) =>
-      list.some((item) => item.id === current)
-        ? current
-        : (list[0]?.id ?? ""),
-    );
+    try {
+      const response = await fetch("/api/materials");
+      if (!response.ok) return;
+      const data = await response.json();
+      const list = data.materials as Material[];
+      setMaterials(list);
+      setMaterialId((current) =>
+        list.some((item) => item.id === current)
+          ? current
+          : (list[0]?.id ?? ""),
+      );
+    } catch {
+      // Keep whatever materials are already loaded.
+    }
   }, []);
 
   useEffect(() => {
@@ -181,6 +185,10 @@ export default function NewWorksheetPage() {
       setWarning(data.warning ?? null);
       setPendingFiles([]);
       await loadMaterials();
+    } catch {
+      setMaterialError(
+        "We could not reach the server. Check your connection and try again.",
+      );
     } finally {
       setUploading(false);
     }
@@ -196,29 +204,37 @@ export default function NewWorksheetPage() {
     setMaterialError(null);
     setWarning(null);
 
-    const form = new FormData();
-    form.append("text", pastedText);
-    form.append("title", title || "Pasted notes");
-    form.append("subject", subject);
-    form.append("sourceType", pastedSourceType);
+    try {
+      const form = new FormData();
+      form.append("text", pastedText);
+      form.append("title", title || "Pasted notes");
+      form.append("subject", subject);
+      form.append("sourceType", pastedSourceType);
 
-    const response = await fetch("/api/materials", { method: "POST", body: form });
-    const data = await response.json().catch(() => ({}));
+      const response = await fetch("/api/materials", { method: "POST", body: form });
+      const data = await response.json().catch(() => ({}));
 
-    if (!response.ok) {
-      setMaterialError(data.warning ?? data.error ?? "We could not save that text.");
-      if (data.warning) setWarning(data.warning);
+      if (!response.ok) {
+        setMaterialError(
+          data.warning ?? data.error ?? "We could not save that text.",
+        );
+        if (data.warning) setWarning(data.warning);
+        return;
+      }
+
+      toast.success("Material added");
+      setPastedText("");
+      setPastedSourceType("text");
+      setMaterialId(data.material.id);
+      setWarning(null);
+      await loadMaterials();
+    } catch {
+      setMaterialError(
+        "We could not reach the server. Check your connection and try again.",
+      );
+    } finally {
       setUploading(false);
-      return;
     }
-
-    toast.success("Material added");
-    setPastedText("");
-    setPastedSourceType("text");
-    setMaterialId(data.material.id);
-    setWarning(null);
-    await loadMaterials();
-    setUploading(false);
   }
 
   async function createWorksheet() {
@@ -234,34 +250,41 @@ export default function NewWorksheetPage() {
     setCreating(true);
     setError(null);
 
-    const response = await fetch("/api/worksheets", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        materialId,
-        title: title || undefined,
-        count,
-        difficulty,
-        mode,
-        questionType,
-      }),
-    });
+    try {
+      const response = await fetch("/api/worksheets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          materialId,
+          title: title || undefined,
+          count,
+          difficulty,
+          mode,
+          questionType,
+        }),
+      });
 
-    const data = await response.json().catch(() => ({}));
+      const data = await response.json().catch(() => ({}));
 
-    if (!response.ok) {
-      setError(data.error ?? "We could not build the worksheet. Try again.");
-      setCreating(false);
-      return;
-    }
+      if (!response.ok) {
+        setError(data.error ?? "We could not build the worksheet. Try again.");
+        setCreating(false);
+        return;
+      }
 
-    if (data.questionCount < count) {
-      toast.info(
-        `We built ${data.questionCount} questions from this material, which is what it supports.`,
+      if (data.questionCount < count) {
+        toast.info(
+          `We built ${data.questionCount} questions from this material, which is what it supports.`,
+        );
+      }
+
+      router.push(`/worksheets/${data.worksheet.id}`);
+    } catch {
+      setError(
+        "We could not reach the server. Check your connection and try again.",
       );
+      setCreating(false);
     }
-
-    router.push(`/worksheets/${data.worksheet.id}`);
   }
 
   const buildBlocker = !materialId

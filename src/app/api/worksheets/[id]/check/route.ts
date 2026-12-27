@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/session";
 import { gradeAnswer } from "@/lib/ai/grade";
 import { buildAiGradeItem, gradeShortAnswersWithAi } from "@/lib/ai/grade-ai";
 import type { GeneratedQuestion } from "@/lib/ai/generate";
+import { isUuid } from "@/lib/utils";
 
 export const runtime = "nodejs";
 
@@ -23,7 +24,10 @@ export async function POST(
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
   const { id } = await context.params;
-  const parsed = checkSchema.safeParse(await request.json());
+  if (!isUuid(id)) {
+    return NextResponse.json({ error: "Worksheet not found" }, { status: 404 });
+  }
+  const parsed = checkSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid answer" }, { status: 400 });
   }

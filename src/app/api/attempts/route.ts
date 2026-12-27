@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { attempt, question, worksheet } from "@/lib/db/app-schema";
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  const parsed = submitSchema.safeParse(await request.json());
+  const parsed = submitSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
       { error: "We could not read your answers. Try submitting again." },
@@ -80,7 +80,8 @@ export async function POST(request: Request) {
   const questions = await db
     .select()
     .from(question)
-    .where(eq(question.worksheetId, worksheetId));
+    .where(eq(question.worksheetId, worksheetId))
+    .orderBy(asc(question.position));
 
   if (questions.length === 0) {
     return NextResponse.json({ error: "This worksheet has no questions" }, { status: 400 });
@@ -160,7 +161,10 @@ export async function POST(request: Request) {
     };
   });
 
-  const review = buildReview(graded, graded);
+  const review = buildReview(
+    questions.map((item) => ({ questionId: item.id, type: item.type })),
+    graded,
+  );
 
   const [created] = await db
     .insert(attempt)

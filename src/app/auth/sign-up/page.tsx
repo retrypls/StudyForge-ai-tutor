@@ -22,16 +22,24 @@ export default function SignUpPage() {
     setError(null);
     setPending(true);
 
-    const { error: signUpError } = await authClient.signUp.email({
-      name: name.trim() || "Student",
-      email,
-      password,
-    });
+    try {
+      const { error: signUpError } = await authClient.signUp.email({
+        name: name.trim() || "Student",
+        email,
+        password,
+      });
 
-    if (signUpError) {
+      if (signUpError) {
+        setError(
+          signUpError.message ??
+            "We could not create your account. Try a different email or password.",
+        );
+        setPending(false);
+        return;
+      }
+    } catch {
       setError(
-        signUpError.message ??
-          "We could not create your account. Try a different email or password.",
+        "We could not reach the server. Check your connection and try again.",
       );
       setPending(false);
       return;

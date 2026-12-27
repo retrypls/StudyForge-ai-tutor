@@ -1,10 +1,11 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { question, worksheet } from "@/lib/db/app-schema";
 import { getSession } from "@/lib/session";
 import { WorksheetRunner } from "@/components/worksheet-runner";
 import { buildPracticeHints } from "@/lib/practice-hints";
+import { isUuid } from "@/lib/utils";
 
 export default async function WorksheetPage({
   params,
@@ -12,7 +13,9 @@ export default async function WorksheetPage({
   params: Promise<{ id: string }>;
 }) {
   const session = await getSession();
+  if (!session?.user) redirect("/auth/sign-in?redirectTo=/dashboard");
   const { id } = await params;
+  if (!isUuid(id)) notFound();
 
   const [row] = await db
     .select()
@@ -20,7 +23,7 @@ export default async function WorksheetPage({
     .where(eq(worksheet.id, id))
     .limit(1);
 
-  if (!row || row.userId !== session!.user.id) {
+  if (!row || row.userId !== session.user.id) {
     notFound();
   }
 

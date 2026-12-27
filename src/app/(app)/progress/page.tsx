@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { attempt, worksheet } from "@/lib/db/app-schema";
@@ -14,6 +15,7 @@ import {
 
 export default async function ProgressPage() {
   const session = await getSession();
+  if (!session?.user) redirect("/auth/sign-in?redirectTo=/progress");
 
   const attempts = await db
     .select({
@@ -30,11 +32,10 @@ export default async function ProgressPage() {
     })
     .from(attempt)
     .innerJoin(worksheet, eq(attempt.worksheetId, worksheet.id))
-    .where(eq(attempt.userId, session!.user.id))
-    .orderBy(desc(attempt.createdAt))
-    .limit(30);
+    .where(eq(attempt.userId, session.user.id))
+    .orderBy(desc(attempt.createdAt));
 
-  const chartData = [...attempts]
+  const chartData = [...attempts.slice(0, 20)]
     .reverse()
     .map((row) => ({
       label: row.title.length > 14 ? `${row.title.slice(0, 14)}…` : row.title,
@@ -99,7 +100,9 @@ export default async function ProgressPage() {
               <CardContent className="space-y-1">
                 <p className="text-sm text-muted-foreground">Questions answered</p>
                 <p className="font-display text-3xl font-semibold">
-                  {attempts.reduce((sum, row) => sum + row.total / 2, 0)}
+                  {Math.round(
+                    attempts.reduce((sum, row) => sum + row.total / 3, 0),
+                  )}
                 </p>
               </CardContent>
             </Card>

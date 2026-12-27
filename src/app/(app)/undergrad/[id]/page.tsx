@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import {
   ArrowLeft,
@@ -140,6 +140,7 @@ export default async function UniversityDetailPage({
   if (!university) notFound();
 
   const session = await getSession();
+  if (!session?.user) redirect("/auth/sign-in?redirectTo=/undergrad");
   const attempts = await db
     .select({
       score: attempt.score,
@@ -148,7 +149,7 @@ export default async function UniversityDetailPage({
     })
     .from(attempt)
     .innerJoin(worksheet, eq(attempt.worksheetId, worksheet.id))
-    .where(eq(attempt.userId, session!.user.id))
+    .where(eq(attempt.userId, session.user.id))
     .orderBy(desc(attempt.createdAt))
     .limit(50);
 

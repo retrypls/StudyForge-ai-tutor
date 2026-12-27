@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  const parsed = chatSchema.safeParse(await request.json());
+  const parsed = chatSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Type your question before sending." },
@@ -40,7 +40,6 @@ export async function POST(request: Request) {
     .select({
       score: attempt.score,
       total: attempt.total,
-      title: attempt.id,
     })
     .from(attempt)
     .where(eq(attempt.userId, user.id))
@@ -60,7 +59,7 @@ export async function POST(request: Request) {
     performance: {
       worksheetsCompleted: attempts.length,
       averageScore,
-      totalQuestions: totalQuestions / 2,
+      totalQuestions: Math.round(totalQuestions / 3),
       recentTopics: materials.slice(0, 4).map((row) => row.title),
     },
   });

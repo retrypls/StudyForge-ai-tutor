@@ -3,6 +3,7 @@ import { asc, and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { question, worksheet } from "@/lib/db/app-schema";
 import { requireUser } from "@/lib/session";
+import { isUuid } from "@/lib/utils";
 
 export const runtime = "nodejs";
 
@@ -14,6 +15,9 @@ export async function DELETE(
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
   const { id } = await context.params;
+  if (!isUuid(id)) {
+    return NextResponse.json({ error: "Worksheet not found" }, { status: 404 });
+  }
 
   const deleted = await db
     .delete(worksheet)
@@ -35,6 +39,9 @@ export async function GET(
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
   const { id } = await context.params;
+  if (!isUuid(id)) {
+    return NextResponse.json({ error: "Worksheet not found" }, { status: 404 });
+  }
 
   const [row] = await db
     .select()

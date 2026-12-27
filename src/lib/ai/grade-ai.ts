@@ -92,16 +92,49 @@ Return JSON: {"results": [{"id": "<id>", "correct": true/false, "reason": "<shor
   return verdicts;
 }
 
+async function gradeBatchWithRetry(
+  items: AiGradeItem[],
+): Promise<Record<string, boolean>> {
+  const verdicts = await gradeBatch(items);
+  const missing = items.filter(
+    (item) => typeof verdicts[item.id] !== "boolean",
+  );
+  if (missing.length > 0) {
+    const retry = await gradeBatch(missing);
+    Object.assign(verdicts, retry);
+  }
+  return verdicts;
+}
+
 export async function gradeShortAnswersWithAi(
   items: AiGradeItem[],
 ): Promise<Record<string, boolean>> {
   if (!isLlmConfigured() || items.length === 0) return {};
 
-  const verdicts: Record<string, boolean> = {};
+  const batches: AiGradeItem[][] = [];
   for (let index = 0; index < items.length; index += BATCH_SIZE) {
-    const batch = items.slice(index, index + BATCH_SIZE);
-    const batchVerdicts = await gradeBatch(batch);
-    Object.assign(verdicts, batchVerdicts);
+    batches.push(items.slice(index, index + BATCH_SIZE));
   }
+
+  const verdicts: Record<string, boolean> = {};
+  let nextBatch = 0;
+  const concurrency = Math.min(3, batches.length);
+
+  await Promise.all(
+    Array.from({ length: concurrency }, async () => {
+      while (nextBatch < batches.length) {
+        const batch = batches[nextBatch];
+        nextBatch += 1;
+        try {
+          const batchVerdicts = await gradeBatchWithRetry(batch);
+          Object.assign(verdicts, batchVerdicts);
+        } catch {
+          // A failed batch stays ungraded so the caller can keep the
+          // deterministic verdict instead of crashing the submission.
+        }
+      }
+    }),
+  );
+
   return verdicts;
 }

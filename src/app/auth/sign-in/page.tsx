@@ -23,6 +23,18 @@ export default function SignInPage() {
   );
 }
 
+function safeRedirect(target: string | null): string {
+  if (!target) return "/dashboard";
+  if (
+    target.startsWith("/") &&
+    !target.startsWith("//") &&
+    !target.startsWith("/\\")
+  ) {
+    return target;
+  }
+  return "/dashboard";
+}
+
 function SignInForm() {
   const router = useRouter();
   const params = useSearchParams();
@@ -36,22 +48,30 @@ function SignInForm() {
     setError(null);
     setPending(true);
 
-    const { error: signInError } = await authClient.signIn.email({
-      email,
-      password,
-    });
+    try {
+      const { error: signInError } = await authClient.signIn.email({
+        email,
+        password,
+      });
 
-    if (signInError) {
+      if (signInError) {
+        setError(
+          signInError.message ??
+            "We could not sign you in. Check your email and password.",
+        );
+        setPending(false);
+        return;
+      }
+    } catch {
       setError(
-        signInError.message ??
-          "We could not sign you in. Check your email and password.",
+        "We could not reach the server. Check your connection and try again.",
       );
       setPending(false);
       return;
     }
 
-    const redirectTo = params.get("redirectTo");
-    router.push(redirectTo ?? "/dashboard");
+    const redirectTo = safeRedirect(params.get("redirectTo"));
+    router.push(redirectTo);
     router.refresh();
   }
 

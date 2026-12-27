@@ -31,7 +31,7 @@ export function AppNav({ className }: { className?: string }) {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Main" className={cn("flex gap-1", className ?? "flex-col")}>
+    <nav aria-label="Primary" className={cn("flex gap-1", className ?? "flex-col")}>
       {items.map((item) => {
         const active = isActive(pathname, item.href);
         const Icon = item.icon;
@@ -61,7 +61,7 @@ export function MobileNav() {
 
   return (
     <nav
-      aria-label="Main"
+      aria-label="Mobile primary"
       className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
       <div className="mx-auto grid max-w-lg grid-cols-5 px-1">

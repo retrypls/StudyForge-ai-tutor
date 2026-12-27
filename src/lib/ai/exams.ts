@@ -138,11 +138,15 @@ export function buildStudyPlan(
 
   const start = new Date();
   const end = new Date(examDate);
+  if (Number.isNaN(end.getTime()) || end.getTime() <= start.getTime()) {
+    return null;
+  }
   const diffWeeks = Math.max(
     1,
     Math.min(16, Math.round((end.getTime() - start.getTime()) / (7 * 86400000))),
   );
 
+  const band = currentBand.trim();
   const stages = [
     { focus: "Diagnose and build the base", milestone: "Baseline score recorded" },
     { focus: "Core skills with timed drills", milestone: "Two timed sections per week" },
@@ -161,7 +165,9 @@ export function buildStudyPlan(
       focus: stage.focus,
       tasks: [
         `Study ${hours} focused hours this week (${exam.name} pace)`,
-        `Work through ${area}`,
+        index === 0 && band
+          ? `Start from your current level (${band}) and set a target above it`
+          : `Work through ${area}`,
         `Practise ${secondArea.toLowerCase()} with a review of every error`,
         index % 2 === 0
           ? "Sit one timed practice test"

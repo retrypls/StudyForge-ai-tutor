@@ -273,7 +273,7 @@ const NAMES: Record<string, [string, string][]> = {
     ["Massey University", "Palmerston North"],
     ["University of Waikato", "Hamilton"],
     ["Lincoln University", "Lincoln"],
-    ["University of Southern Queensland", "Toowoomba"],
+    ["Otago Polytechnic", "Dunedin"],
     ["Auckland University of Technology", "Auckland"],
     ["WelTec Te Pukenga", "Wellington"],
   ],
@@ -377,7 +377,7 @@ const WEBSITES: Record<string, string> = {
   "Massey University": "https://www.massey.ac.nz",
   "University of Waikato": "https://www.waikato.ac.nz",
   "Lincoln University": "https://www.lincoln.ac.nz",
-  "University of Southern Queensland": "https://www.unisq.edu.au",
+  "Otago Polytechnic": "https://www.op.ac.nz",
   "Auckland University of Technology": "https://www.aut.ac.nz",
   "WelTec Te Pukenga": "https://www.weltec.ac.nz",
 };

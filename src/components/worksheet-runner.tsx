@@ -106,40 +106,47 @@ export function WorksheetRunner({
 
   async function checkAnswer(question: RunnerQuestion) {
     const value = answers[question.id];
-    if (!value) return;
+    if (!value || checking) return;
 
     setChecking(question.id);
     setError(null);
 
-    const response = await fetch(`/api/worksheets/${worksheet.id}/check`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ questionId: question.id, answer: value }),
-    });
-
-    const data = await response.json().catch(() => ({}));
-    setChecking(null);
-
-    if (!response.ok) {
-      setError(data.error ?? "We could not check that answer.");
-      return;
-    }
-
-    const correct = Boolean(data.correct);
-    setChecked((previous) => ({
-      ...previous,
-      [question.id]: {
-        correct,
-        hint: data.hint ?? null,
-      },
-    }));
-
-    if (!correct && data.hint) {
-      setHintsUsed((previous) => {
-        const used = previous[question.id] ?? 0;
-        if (used > 0) return previous;
-        return { ...previous, [question.id]: 1 };
+    try {
+      const response = await fetch(`/api/worksheets/${worksheet.id}/check`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ questionId: question.id, answer: value }),
       });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        setError(data.error ?? "We could not check that answer.");
+        return;
+      }
+
+      const correct = Boolean(data.correct);
+      setChecked((previous) => ({
+        ...previous,
+        [question.id]: {
+          correct,
+          hint: data.hint ?? null,
+        },
+      }));
+
+      if (!correct && data.hint) {
+        setHintsUsed((previous) => {
+          const used = previous[question.id] ?? 0;
+          if (used > 0) return previous;
+          return { ...previous, [question.id]: 1 };
+        });
+      }
+    } catch {
+      setError(
+        "We could not reach the server. Check your connection and try again.",
+      );
+    } finally {
+      setChecking(null);
     }
   }
 
@@ -154,31 +161,39 @@ export function WorksheetRunner({
   }
 
   async function submit() {
+    if (submitting) return;
     setSubmitting(true);
     setError(null);
 
-    const response = await fetch("/api/attempts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        worksheetId: worksheet.id,
-        durationSeconds: Math.round((Date.now() - startedAt) / 1000),
-        answers,
-        hintsUsed,
-      }),
-    });
+    try {
+      const response = await fetch("/api/attempts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          worksheetId: worksheet.id,
+          durationSeconds: Math.round((Date.now() - startedAt) / 1000),
+          answers,
+          hintsUsed,
+        }),
+      });
 
-    const data = await response.json().catch(() => ({}));
+      const data = await response.json().catch(() => ({}));
 
-    if (!response.ok) {
-      setError(data.error ?? "We could not submit your answers. Try again.");
+      if (!response.ok) {
+        setError(data.error ?? "We could not submit your answers. Try again.");
+        setSubmitting(false);
+        return;
+      }
+
+      toast.success(`Scored ${data.review.percentage}%`);
+      void clearDraft(worksheet.id);
+      router.push(`/results/${data.attempt.id}`);
+    } catch {
+      setError(
+        "We could not reach the server. Check your connection and try again.",
+      );
       setSubmitting(false);
-      return;
     }
-
-    toast.success(`Scored ${data.review.percentage}%`);
-    void clearDraft(worksheet.id);
-    router.push(`/results/${data.attempt.id}`);
   }
 
   const isPractice = worksheet.mode === "practice";
@@ -241,24 +256,25 @@ export function WorksheetRunner({
                 <RadioGroup
                   value={(answers[question.id] as string) ?? ""}
                   onValueChange={(value) => setAnswer(question.id, value)}
+                  disabled={restoring}
                 >
-                  {question.options.map((option) => (
-                    <div
-                      key={option}
-                      className="flex items-center gap-3 rounded-lg border p-3"
-                    >
-                      <RadioGroupItem
-                        value={option}
-                        id={`${question.id}-${option}`}
-                      />
-                      <Label
-                        htmlFor={`${question.id}-${option}`}
-                        className="cursor-pointer font-normal"
+                  {question.options.map((option, optionIndex) => {
+                    const optionId = `${question.id}-option-${optionIndex}`;
+                    return (
+                      <div
+                        key={option}
+                        className="flex items-center gap-3 rounded-lg border p-3"
                       >
-                        {option}
-                      </Label>
-                    </div>
-                  ))}
+                        <RadioGroupItem value={option} id={optionId} />
+                        <Label
+                          htmlFor={optionId}
+                          className="cursor-pointer font-normal"
+                        >
+                          {option}
+                        </Label>
+                      </div>
+                    );
+                  })}
                 </RadioGroup>
               ) : null}
 
@@ -270,6 +286,7 @@ export function WorksheetRunner({
                     value={(answers[question.id] as string) ?? ""}
                     onChange={(event) => setAnswer(question.id, event.target.value)}
                     placeholder="Type the missing word"
+                    disabled={restoring}
                   />
                 </div>
               ) : null}
@@ -283,6 +300,7 @@ export function WorksheetRunner({
                     onChange={(event) => setAnswer(question.id, event.target.value)}
                     placeholder="Answer in one or two words"
                     className="min-h-20"
+                    disabled={restoring}
                   />
                 </div>
               ) : null}
@@ -307,6 +325,7 @@ export function WorksheetRunner({
                               [left]: value,
                             })
                           }
+                          disabled={restoring}
                         >
                           <SelectTrigger aria-label={`Meaning for ${left}`}>
                             <SelectValue placeholder="Choose the meaning" />
@@ -333,7 +352,9 @@ export function WorksheetRunner({
                       variant="outline"
                       size="sm"
                       onClick={() => void checkAnswer(question)}
-                      disabled={!answers[question.id] || checking === question.id}
+                      disabled={
+                        !answers[question.id] || checking !== null || restoring
+                      }
                     >
                       {checking === question.id ? (
                         <>
@@ -354,7 +375,7 @@ export function WorksheetRunner({
                         variant="ghost"
                         size="sm"
                         onClick={() => revealHint(question)}
-                        disabled={usedHints >= hintsAvailable}
+                        disabled={usedHints >= hintsAvailable || restoring}
                       >
                         <Lightbulb aria-hidden="true" />
                         {usedHints >= hintsAvailable
@@ -434,7 +455,10 @@ export function WorksheetRunner({
       ) : null}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button onClick={submit} disabled={submitting || answeredCount === 0}>
+        <Button
+          onClick={submit}
+          disabled={submitting || restoring || answeredCount === 0}
+        >
           {submitting ? (
             <>
               <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />

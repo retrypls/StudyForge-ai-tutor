@@ -68,24 +68,10 @@ function contentTokens(value: string): string[] {
   return tokenize(value).filter((word) => !MATCH_STOP_WORDS.has(word));
 }
 
-function closeEnough(given: string, expected: string): boolean {
+function exactVariants(given: string, variants: string[]): boolean {
   const g = normalize(given);
-  const e = normalize(expected);
-  if (!g || !e) return false;
-  if (g === e) return true;
-
-  const gContent = contentTokens(g);
-  const eContent = contentTokens(e);
-  if (eContent.length === 0) {
-    const gTokens = tokenize(g);
-    return tokenize(e).every((et) => gTokens.some((gt) => tokenMatches(gt, et)));
-  }
-
-  const matched = eContent.filter((et) =>
-    gContent.some((gt) => tokenMatches(gt, et)),
-  ).length;
-  if (matched === eContent.length) return true;
-  return matched / eContent.length >= 0.6;
+  if (!g) return false;
+  return variants.some((variant) => normalize(variant) === g);
 }
 
 function containsKeyword(given: string, keyword: string): boolean {
@@ -116,10 +102,6 @@ function acceptedVariants(
     }
   }
   return variants;
-}
-
-function matchesAny(given: string, variants: string[]): boolean {
-  return variants.some((variant) => closeEnough(given, variant));
 }
 
 export function expectedAnswerText(question: GeneratedQuestion): string {
@@ -161,12 +143,12 @@ export function gradeAnswer(
   if (question.type === "short_answer") {
     const keywords = (answer.keywords as string[] | undefined) ?? [expected];
     if (!normalize(given)) return false;
-    if (matchesAny(given, acceptedVariants(answer, expected))) return true;
+    if (exactVariants(given, acceptedVariants(answer, expected))) return true;
     if (keywords.length === 0) return false;
     return keywords.every((keyword) => containsKeyword(given, keyword));
   }
 
-  return matchesAny(given, acceptedVariants(answer, expected));
+  return exactVariants(given, acceptedVariants(answer, expected));
 }
 
 export interface PerformanceReview {
@@ -186,10 +168,10 @@ export function buildReview(
 ): PerformanceReview {
   const correct = graded.filter((g) => g.correct).length;
   const score = graded.reduce(
-    (sum, g) => sum + (g.marks ?? (g.correct ? (g.maxMarks ?? 2) : 0)),
+    (sum, g) => sum + (g.marks ?? (g.correct ? (g.maxMarks ?? 3) : 0)),
     0,
   );
-  const total = graded.reduce((sum, g) => sum + (g.maxMarks ?? 2), 0);
+  const total = graded.reduce((sum, g) => sum + (g.maxMarks ?? 3), 0);
   const percentage =
     total === 0 ? 0 : Math.round((score / total) * 100);
 

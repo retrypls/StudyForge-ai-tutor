@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GraduationCap, LogOut, Settings, User } from "lucide-react";
+import { toast } from "sonner";
 import { authClient, useSession } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,9 +42,19 @@ export function UserMenu() {
     .toUpperCase();
 
   async function handleSignOut() {
-    await authClient.signOut();
-    router.push("/auth/sign-in");
-    router.refresh();
+    try {
+      const { error } = await authClient.signOut();
+      if (error) {
+        toast.error("We could not sign you out. Please try again.");
+        return;
+      }
+      router.push("/auth/sign-in");
+      router.refresh();
+    } catch {
+      toast.error(
+        "We could not reach the server. Check your connection and try again.",
+      );
+    }
   }
 
   return (

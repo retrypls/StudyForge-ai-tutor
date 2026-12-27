@@ -52,6 +52,8 @@ export function UniversityVerification({
   const runCheck = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setReport(null);
+    setCheckedAt(null);
 
     try {
       const response = await fetch("/api/universities/verify", {

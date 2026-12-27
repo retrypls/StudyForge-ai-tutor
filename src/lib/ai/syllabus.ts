@@ -696,27 +696,60 @@ export const TOPICS: Topic[] = [
 ];
 
 export function topicsForGrade(grade: number, board: string): Topic[] {
-  return TOPICS.filter(
+  const normalized = board.trim().toUpperCase();
+  const exact = TOPICS.filter(
     (topic) =>
       topic.grade === grade &&
-      (board === "both" || topic.board === board || board === "CBSE"),
+      (normalized === "BOTH" || topic.board === normalized),
   );
+  if (exact.length > 0 || normalized === "BOTH") return exact;
+  // The catalogue is currently written around CBSE chapters; fall back to
+  // those chapters so ICSE students still get a grade-appropriate starting
+  // point instead of an empty list.
+  return TOPICS.filter((topic) => topic.grade === grade && topic.board === "CBSE");
 }
+
+const TOPIC_STOP_WORDS = new Set([
+  "what", "which", "when", "where", "why", "how", "should", "study", "learn",
+  "explain", "teach", "tell", "about", "today", "please", "help", "with",
+  "from", "that", "this", "have", "does", "into", "your", "their", "there",
+  "these", "those", "will", "would", "could", "some", "more", "most", "very",
+  "grade", "chapter", "topic", "question", "questions", "answer", "revision",
+  "revise", "practice", "prepare", "preparation", "exam", "exams", "syllabus",
+]);
 
 export function findTopic(query: string, grade?: number): Topic | null {
   const q = query.toLowerCase();
+  const queryWords = new Set(
+    q
+      .split(/[^a-z0-9]+/)
+      .filter((word) => word.length > 3 && !TOPIC_STOP_WORDS.has(word)),
+  );
+  if (queryWords.size === 0 && !TOPICS.some((topic) => q.includes(topic.title.toLowerCase()))) {
+    return null;
+  }
+
   const scored = TOPICS.map((topic) => {
     let score = 0;
-    const titleWords = topic.title.toLowerCase().split(/\W+/);
-    for (const word of titleWords) {
-      if (word.length > 3 && q.includes(word)) score += 3;
+    const titleWords = topic.title
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((word) => word.length > 3 && !TOPIC_STOP_WORDS.has(word));
+    for (const word of new Set(titleWords)) {
+      if (queryWords.has(word)) score += 3;
     }
     if (q.includes(topic.title.toLowerCase())) score += 10;
-    if (q.includes(topic.subject.toLowerCase())) score += 2;
+    if (
+      q.includes(topic.subject.toLowerCase()) &&
+      queryWords.size > 0
+    ) {
+      score += 2;
+    }
+    if (score === 0) return { topic, score: 0 };
     if (grade && topic.grade === grade) score += 1;
     return { topic, score };
   })
-    .filter((entry) => entry.score > 0)
+    .filter((entry) => entry.score >= 3)
     .sort((a, b) => b.score - a.score);
 
   return scored.length ? scored[0].topic : null;

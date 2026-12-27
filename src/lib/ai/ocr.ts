@@ -8,6 +8,7 @@ const require = createRequire(import.meta.url);
 const LANG_DIR = path.join(process.cwd(), "public", "tessdata");
 
 let workerPromise: Promise<unknown> | null = null;
+let recognizeQueue: Promise<void> = Promise.resolve();
 
 async function getWorker() {
   if (!workerPromise) {
@@ -17,6 +18,9 @@ async function getWorker() {
       cachePath: LANG_DIR,
       gzip: true,
       logger: () => {},
+    }).catch((error: unknown) => {
+      workerPromise = null;
+      throw error;
     });
   }
   return workerPromise;
@@ -37,12 +41,24 @@ export async function extractTextFromImage(
   const worker = (await getWorker()) as {
     recognize: (image: Buffer) => Promise<{ data: { text?: string; confidence?: number } }>;
   };
-  const { data } = await worker.recognize(buffer);
-  return {
-    text: (data.text ?? "")
-      .replace(/\r\n/g, "\n")
-      .replace(/[ \t]+\n/g, "\n")
-      .trim(),
-    confidence: Math.round(data.confidence ?? 0),
-  };
+
+  let release: () => void = () => {};
+  const previous = recognizeQueue;
+  recognizeQueue = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await previous;
+
+  try {
+    const { data } = await worker.recognize(buffer);
+    return {
+      text: (data.text ?? "")
+        .replace(/\r\n/g, "\n")
+        .replace(/[ \t]+\n/g, "\n")
+        .trim(),
+      confidence: Math.round(data.confidence ?? 0),
+    };
+  } finally {
+    release();
+  }
 }

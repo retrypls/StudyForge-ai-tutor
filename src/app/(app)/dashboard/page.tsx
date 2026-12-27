@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import { ArrowRight, BookOpen, PlusCircle, Target } from "lucide-react";
 import { db } from "@/lib/db";
@@ -13,7 +14,8 @@ import { DataPrivacyPanel } from "@/components/data-privacy-panel";
 
 export default async function DashboardPage() {
   const session = await getSession();
-  const userId = session!.user.id;
+  if (!session?.user) redirect("/auth/sign-in?redirectTo=/dashboard");
+  const userId = session.user.id;
 
   const [studentProfile] = await db
     .select()
@@ -53,19 +55,26 @@ export default async function DashboardPage() {
     .orderBy(desc(worksheet.createdAt))
     .limit(6);
 
-  const totalQuestions = attempts.reduce((sum, row) => sum + row.total / 2, 0);
-  const averageScore = attempts.length
+  const allAttempts = await db
+    .select({ score: attempt.score, total: attempt.total })
+    .from(attempt)
+    .where(eq(attempt.userId, userId));
+
+  const totalQuestions = Math.round(
+    allAttempts.reduce((sum, row) => sum + row.total / 3, 0),
+  );
+  const averageScore = allAttempts.length
     ? Math.round(
-        (attempts.reduce(
+        (allAttempts.reduce(
           (sum, row) => sum + (row.total ? row.score / row.total : 0),
           0,
         ) /
-          attempts.length) *
+          allAttempts.length) *
           100,
       )
     : 0;
 
-  const firstName = (session!.user.name || "there").split(" ")[0];
+  const firstName = (session.user.name || "there").split(" ")[0];
 
   return (
     <div className="space-y-8">

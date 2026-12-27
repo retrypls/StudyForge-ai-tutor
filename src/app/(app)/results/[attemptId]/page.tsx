@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { CheckCircle2, Lightbulb, XCircle } from "lucide-react";
 import { db } from "@/lib/db";
 import { attempt, worksheet } from "@/lib/db/app-schema";
 import { getSession } from "@/lib/session";
+import { isUuid } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -49,7 +50,9 @@ export default async function ResultsPage({
   params: Promise<{ attemptId: string }>;
 }) {
   const session = await getSession();
+  if (!session?.user) redirect("/auth/sign-in?redirectTo=/progress");
   const { attemptId } = await params;
+  if (!isUuid(attemptId)) notFound();
 
   const [row] = await db
     .select({
@@ -63,7 +66,7 @@ export default async function ResultsPage({
     .where(eq(attempt.id, attemptId))
     .limit(1);
 
-  if (!row || row.attempt.userId !== session!.user.id) {
+  if (!row || row.attempt.userId !== session.user.id) {
     notFound();
   }
 
@@ -93,7 +96,9 @@ export default async function ResultsPage({
         <p className="mt-1 text-sm text-muted-foreground">
           {row.subject} · {row.difficulty} ·{" "}
           {row.attempt.mode === "practice" ? "practice" : "test"} ·{" "}
-          {Math.round(row.attempt.durationSeconds / 60)} min
+          {row.attempt.durationSeconds < 60
+            ? "under 1 min"
+            : `${Math.round(row.attempt.durationSeconds / 60)} min`}
         </p>
       </div>
 
@@ -176,9 +181,8 @@ export default async function ResultsPage({
 
                   <div className="flex flex-wrap items-center gap-2 pl-6 text-xs">
                     <span className="rounded-full border px-2 py-0.5 tabular-nums">
-                      {item.marks ??
-                        (item.correct ? (item.maxMarks ?? 2) : 0)}
-                      /{item.maxMarks ?? 2} marks
+                      {item.marks ?? (item.correct ? (item.maxMarks ?? 3) : 0)}/
+                      {item.maxMarks ?? 3} marks
                     </span>
                     {item.hintsUsed ? (
                       <span className="text-muted-foreground">

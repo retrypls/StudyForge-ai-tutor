@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
-  const parsed = createSchema.safeParse(await request.json());
+  const parsed = createSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Check the number of questions, difficulty, mode and question type." },
@@ -87,30 +87,34 @@ export async function POST(request: Request) {
     );
   }
 
-  const [created] = await db
-    .insert(worksheet)
-    .values({
-      userId: user.id,
-      materialId: source.id,
-      title: title || `${source.title} — ${difficulty} worksheet`,
-      subject: source.subject,
-      difficulty,
-      mode,
-    })
-    .returning();
+  const created = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(worksheet)
+      .values({
+        userId: user.id,
+        materialId: source.id,
+        title: title || `${source.title} — ${difficulty} worksheet`,
+        subject: source.subject,
+        difficulty,
+        mode,
+      })
+      .returning();
 
-  await db.insert(question).values(
-    generated.map((item, index) => ({
-      worksheetId: created.id,
-      position: index,
-      type: item.type,
-      prompt: item.prompt,
-      options: item.options,
-      answer: item.answer,
-      explanation: item.explanation,
-      hint: item.hint,
-    })),
-  );
+    await tx.insert(question).values(
+      generated.map((item, index) => ({
+        worksheetId: row.id,
+        position: index,
+        type: item.type,
+        prompt: item.prompt,
+        options: item.options,
+        answer: item.answer,
+        explanation: item.explanation,
+        hint: item.hint,
+      })),
+    );
+
+    return row;
+  });
 
   return NextResponse.json({
     worksheet: created,

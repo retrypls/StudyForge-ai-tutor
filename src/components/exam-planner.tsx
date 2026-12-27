@@ -15,16 +15,28 @@ import {
 } from "@/components/ui/select";
 import { EXAMS, buildStudyPlan, type StudyPlan } from "@/lib/ai/exams";
 
+function todayIsoDate(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
 export function ExamPlanner() {
   const [examId, setExamId] = useState(EXAMS[0].id);
   const [examDate, setExamDate] = useState("");
   const [currentBand, setCurrentBand] = useState("");
   const [plan, setPlan] = useState<StudyPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const minDate = todayIsoDate();
 
   function createPlan() {
     if (!examDate) {
       setError("Choose the date you plan to take the exam.");
+      return;
+    }
+    if (examDate < minDate) {
+      setError("Choose an exam date in the future.");
       return;
     }
     setError(null);
@@ -62,6 +74,7 @@ export function ExamPlanner() {
               <Input
                 id="exam-date"
                 type="date"
+                min={minDate}
                 value={examDate}
                 onChange={(event) => setExamDate(event.target.value)}
               />

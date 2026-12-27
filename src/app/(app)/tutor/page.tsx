@@ -36,39 +36,52 @@ export default function TutorPage() {
     const message = text.trim();
     if (!message || pending) return;
 
+    const userId = `u-${Date.now()}`;
     setInput("");
     setError(null);
     setPending(true);
     setMessages((previous) => [
       ...previous,
-      { id: `u-${Date.now()}`, role: "user", text: message },
+      { id: userId, role: "user", text: message },
     ]);
 
-    const response = await fetch("/api/tutor", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message }),
-    });
+    try {
+      const response = await fetch("/api/tutor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message }),
+      });
 
-    const data = await response.json().catch(() => ({}));
+      const data = await response.json().catch(() => ({}));
 
-    if (!response.ok) {
-      setError(data.error ?? "The tutor could not answer just now. Try again.");
+      if (!response.ok) {
+        setError(data.error ?? "The tutor could not answer just now. Try again.");
+        setMessages((previous) =>
+          previous.filter((item) => item.id !== userId),
+        );
+        setInput((current) => current || message);
+        return;
+      }
+
+      setMessages((previous) => [
+        ...previous,
+        {
+          id: `a-${Date.now()}`,
+          role: "assistant",
+          text: data.text,
+          sources: data.sources,
+        },
+      ]);
+      setSuggestions(data.followups ?? []);
+    } catch {
+      setError(
+        "We could not reach the server. Check your connection and try again.",
+      );
+      setMessages((previous) => previous.filter((item) => item.id !== userId));
+      setInput((current) => current || message);
+    } finally {
       setPending(false);
-      return;
     }
-
-    setMessages((previous) => [
-      ...previous,
-      {
-        id: `a-${Date.now()}`,
-        role: "assistant",
-        text: data.text,
-        sources: data.sources,
-      },
-    ]);
-    setSuggestions(data.followups ?? []);
-    setPending(false);
   }
 
   return (
