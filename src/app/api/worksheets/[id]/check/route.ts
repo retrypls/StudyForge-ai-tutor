@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { question, worksheet } from "@/lib/db/app-schema";
 import { requireUser } from "@/lib/session";
 import { gradeAnswer } from "@/lib/ai/grade";
+import { buildAiGradeItem, gradeShortAnswersWithAi } from "@/lib/ai/grade-ai";
 import type { GeneratedQuestion } from "@/lib/ai/generate";
 
 export const runtime = "nodejs";
@@ -63,7 +64,28 @@ export async function POST(
     hint: item.hint ?? "",
   } as GeneratedQuestion;
 
-  const correct = gradeAnswer(generated, parsed.data.answer);
+  let correct = gradeAnswer(generated, parsed.data.answer);
+
+  if (
+    !correct &&
+    item.type === "short_answer" &&
+    typeof parsed.data.answer === "string"
+  ) {
+    const aiItem = buildAiGradeItem(
+      {
+        id: item.id,
+        type: item.type,
+        prompt: item.prompt,
+        answer: item.answer,
+        explanation: item.explanation,
+      },
+      parsed.data.answer,
+    );
+    if (aiItem) {
+      const verdicts = await gradeShortAnswersWithAi([aiItem]);
+      correct = verdicts[item.id] ?? false;
+    }
+  }
 
   return NextResponse.json({
     correct,

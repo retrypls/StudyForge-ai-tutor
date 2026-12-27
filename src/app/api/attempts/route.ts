@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { attempt, question, worksheet } from "@/lib/db/app-schema";
 import { requireUser } from "@/lib/session";
 import { buildReview, gradeAnswer } from "@/lib/ai/grade";
+import { buildAiGradeItem, gradeShortAnswersWithAi } from "@/lib/ai/grade-ai";
 import type { GeneratedQuestion } from "@/lib/ai/generate";
 
 export const runtime = "nodejs";
@@ -85,7 +86,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "This worksheet has no questions" }, { status: 400 });
   }
 
-  const graded = questions.map((item) => {
+  const prepared = questions.map((item) => {
     const generated = {
       type: item.type,
       prompt: item.prompt,
@@ -97,17 +98,43 @@ export async function POST(request: Request) {
 
     const given = answers[item.id];
     const correct = gradeAnswer(generated, given);
+
+    return { item, generated, given, correct };
+  });
+
+  const aiCandidates = prepared
+    .filter(
+      (entry) => !entry.correct && typeof entry.given === "string",
+    )
+    .map((entry) =>
+      buildAiGradeItem(
+        {
+          id: entry.item.id,
+          type: entry.item.type,
+          prompt: entry.item.prompt,
+          answer: entry.item.answer,
+          explanation: entry.item.explanation,
+        },
+        entry.given as string,
+      ),
+    )
+    .filter((entry) => entry !== null);
+
+  const aiVerdicts = await gradeShortAnswersWithAi(aiCandidates);
+
+  const graded = prepared.map(({ item, given, correct }) => {
+    const finalCorrect = correct || (aiVerdicts[item.id] ?? false);
     const submittedHints =
       row.mode === "practice" ? Math.min(hintsUsed?.[item.id] ?? 0, 2) : 0;
     const hintsForQuestion =
       row.mode === "practice" &&
-      !correct &&
+      !finalCorrect &&
       submittedHints === 0 &&
       item.hint?.trim()
         ? 1
         : submittedHints;
     const maxMarks = 3;
-    const marks = !correct
+    const marks = !finalCorrect
       ? 0
       : hintsForQuestion === 0
         ? 3
@@ -121,7 +148,7 @@ export async function POST(request: Request) {
       type: item.type,
       prompt: item.prompt,
       options: item.options,
-      correct,
+      correct: finalCorrect,
       given: typeof given === "string" ? given : given ?? null,
       expected: item.answer,
       explanation: item.explanation ?? "",
