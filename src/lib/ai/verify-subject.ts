@@ -1,9 +1,4 @@
-import {
-  SUBJECTS,
-  canonicalSubject,
-  subjectsCompatible,
-  type Subject,
-} from "@/lib/subjects";
+import { SUBJECTS, canonicalSubject, type Subject } from "@/lib/subjects";
 import { chatJSON, isLlmConfigured } from "./llm";
 
 export interface SubjectVerification {
@@ -13,8 +8,6 @@ export interface SubjectVerification {
   confidence: "high" | "medium" | "low";
   reason: string;
 }
-
-const UNKNOWN_LABEL = /^(other|unknown|none|not applicable|general|misc|miscellaneous)$/i;
 
 /**
  * Asks the hosted model which school subject a piece of material is really
@@ -40,10 +33,10 @@ export async function verifyMaterialSubject(
 Choose exactly one subject from this list:
 ${SUBJECTS.join(", ")}
 
-Base your answer on what the material mainly teaches, not on a stray word. If it truly does not fit any listed subject, answer "Other".
+Pick the subject the material primarily teaches or assesses. Do not pick a subject because of a stray word: a physics chapter with calculations is still Physics, not Mathematics. If the material clearly belongs to another school subject that is not listed (for example History, Economics or Computer Science), or is not school study material at all, answer "Other".
 
 Return only JSON of the form:
-{"subject": "<one subject from the list>", "confidence": "high" | "medium" | "low", "reason": "<one short sentence>"}
+{"subject": "<one subject from the list or Other>", "confidence": "high" | "medium" | "low", "reason": "<one short sentence>"}
 
 STUDY MATERIAL:
 """
@@ -70,16 +63,6 @@ ${excerpt}
     String(payload.reason ?? "").trim() ||
     `The material appears to be about ${detectedRaw}.`;
 
-  if (UNKNOWN_LABEL.test(detectedRaw)) {
-    return {
-      matches: true,
-      declared,
-      detected: detectedRaw,
-      confidence: "low",
-      reason,
-    };
-  }
-
   const detected = canonicalSubject(detectedRaw);
   if (!detected) {
     return {
@@ -92,7 +75,7 @@ ${excerpt}
   }
 
   return {
-    matches: subjectsCompatible(declared, detected),
+    matches: declared === detected,
     declared,
     detected,
     confidence,

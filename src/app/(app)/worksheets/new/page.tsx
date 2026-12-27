@@ -252,7 +252,8 @@ export default function NewWorksheetPage() {
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                Required. We check every file against this subject with AI before
+                Required. Choose Physics, Mathematics, Biology, Chemistry or
+                English. We check every file against this subject with AI before
                 adding it.
               </p>
             </div>

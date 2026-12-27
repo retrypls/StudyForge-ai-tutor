@@ -111,18 +111,23 @@ export async function POST(request: Request) {
   );
 
   for (const { item, check } of subjectChecks) {
-    if (!check || check.matches) continue;
-    if (check.confidence === "low") {
+    if (!check) {
       warnings.push(
-        `We could not confidently confirm that “${item.name}” is ${subject} material (it may be ${check.detected}).`,
+        `We could not verify with AI that “${item.name}” is ${subject} material.`,
       );
       continue;
     }
+    if (check.matches) continue;
+    const detected = canonicalSubject(check.detected);
+    const error = detected
+      ? `“${item.name}” looks like ${detected} material, not ${subject}. Select ${detected} or upload the right document.`
+      : `“${item.name}” does not look like ${subject} material (AI detected: ${check.detected}). Upload material that matches ${subject} or choose a different subject.`;
     return NextResponse.json(
       {
-        error: `“${item.name}” looks like ${check.detected} material, not ${subject}. Select ${check.detected} or upload the right document.`,
+        error,
         declaredSubject: subject,
         detectedSubject: check.detected,
+        reason: check.reason,
       },
       { status: 400 },
     );
