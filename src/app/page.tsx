@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/user-menu";
+import { getSession } from "@/lib/session";
 
 const features = [
   {
@@ -46,7 +47,12 @@ const steps = [
   },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const session = await getSession();
+  const appHref = session?.user
+    ? "/dashboard"
+    : "/auth/sign-in?redirectTo=/dashboard";
+
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
@@ -57,7 +63,7 @@ export default function Home() {
           </Link>
           <div className="flex items-center gap-3">
             <Button asChild size="sm">
-              <Link href="/dashboard">Open the app</Link>
+              <Link href={appHref}>Open the app</Link>
             </Button>
             <UserMenu />
           </div>
