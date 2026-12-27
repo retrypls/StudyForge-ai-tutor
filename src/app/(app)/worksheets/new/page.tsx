@@ -273,7 +273,7 @@ export default function NewWorksheetPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="font-display text-3xl font-semibold">Build a worksheet</h1>
+        <h1 className="font-display text-2xl font-semibold sm:text-3xl">Build a worksheet</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Add the material you want to practise, then choose how the questions
           should look.
@@ -408,6 +408,7 @@ export default function NewWorksheetPage() {
               <Button
                 type="button"
                 variant="secondary"
+                className="w-full sm:w-auto"
                 onClick={savePastedText}
                 disabled={uploading || !subject || pastedText.trim().length < 80}
               >
@@ -435,9 +436,12 @@ export default function NewWorksheetPage() {
         {materials.length > 0 ? (
           <div className="space-y-2">
             <Label htmlFor="material">Material</Label>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Select value={materialId} onValueChange={setMaterialId}>
-                <SelectTrigger id="material" className="w-full sm:w-96">
+                <SelectTrigger
+                  id="material"
+                  className="min-w-0 flex-1 sm:max-w-96"
+                >
                   <SelectValue placeholder="Choose the material to use" />
                 </SelectTrigger>
                 <SelectContent>
@@ -599,6 +603,7 @@ export default function NewWorksheetPage() {
             ) : null}
 
             <Button
+              className="w-full sm:w-auto"
               onClick={createWorksheet}
               disabled={Boolean(buildBlocker) || creating || uploading}
             >

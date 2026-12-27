@@ -74,7 +74,7 @@ export default function TutorPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-semibold">Tutor</h1>
+        <h1 className="font-display text-2xl font-semibold sm:text-3xl">Tutor</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Ask about your material, a syllabus topic, or your own performance.
         </p>
@@ -95,6 +95,7 @@ export default function TutorPage() {
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="h-auto max-w-full whitespace-normal py-2 text-left"
                     onClick={() => void send(starter)}
                   >
                     {starter}
@@ -109,8 +110,8 @@ export default function TutorPage() {
                   key={message.id}
                   className={
                     message.role === "user"
-                      ? "ml-auto max-w-[85%] rounded-xl bg-primary px-4 py-2.5 text-sm text-primary-foreground"
-                      : "max-w-[92%] space-y-2"
+                      ? "ml-auto max-w-[85%] break-words rounded-xl bg-primary px-4 py-2.5 text-sm text-primary-foreground"
+                      : "max-w-[92%] min-w-0 space-y-2 break-words"
                   }
                 >
                   {message.role === "user" ? (
@@ -180,7 +181,7 @@ export default function TutorPage() {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="text-muted-foreground"
+                  className="h-auto max-w-full whitespace-normal py-2 text-left text-muted-foreground"
                   onClick={() => void send(suggestion)}
                 >
                   {suggestion}

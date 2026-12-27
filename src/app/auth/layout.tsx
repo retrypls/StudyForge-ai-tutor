@@ -8,7 +8,7 @@ export default function AuthLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative min-h-screen bg-muted/40">
+    <div className="relative min-h-screen bg-muted/40 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
       <div className="absolute right-4 top-4">
         <ThemeToggle />
       </div>
@@ -20,7 +20,7 @@ export default function AuthLayout({
           <Sparkles className="size-4 text-primary" aria-hidden="true" />
           StudyForge
         </Link>
-        <div className="rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
+        <div className="rounded-2xl border bg-card p-5 shadow-sm sm:p-8">
           {children}
         </div>
       </div>

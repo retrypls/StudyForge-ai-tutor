@@ -50,7 +50,7 @@ export default async function ProgressPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl font-semibold">Progress</h1>
+          <h1 className="font-display text-2xl font-semibold sm:text-3xl">Progress</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Every worksheet you submit is recorded here with your score. You can
             delete any attempt you no longer want.
@@ -60,7 +60,7 @@ export default async function ProgressPage() {
       </div>
 
       {attempts.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-10 text-center">
+        <div className="rounded-xl border border-dashed p-6 text-center sm:p-10">
           <p className="font-medium">Nothing here yet</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Finish a worksheet and your scores will build up here.
@@ -121,7 +121,7 @@ export default async function ProgressPage() {
                     })}
                   </p>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
                   <ScoreBadge score={row.score} total={row.total} />
                   <Button asChild variant="ghost" size="sm">
                     <Link href={`/results/${row.id}`}>Review</Link>

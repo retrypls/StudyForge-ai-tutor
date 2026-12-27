@@ -70,7 +70,7 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="font-display text-3xl font-semibold">
+        <h1 className="font-display text-2xl font-semibold sm:text-3xl">
           Hello {firstName}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -118,7 +118,7 @@ export default async function DashboardPage() {
       </div>
 
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-xl font-semibold">Recent worksheets</h2>
           <Button asChild size="sm">
             <Link href="/worksheets/new">
@@ -129,7 +129,7 @@ export default async function DashboardPage() {
         </div>
 
         {worksheets.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-10 text-center">
+          <div className="rounded-xl border border-dashed p-6 text-center sm:p-10">
             <BookOpen
               className="mx-auto size-6 text-muted-foreground"
               aria-hidden="true"
@@ -176,7 +176,7 @@ export default async function DashboardPage() {
       </section>
 
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-xl font-semibold">Recent attempts</h2>
           <Link
             href="/progress"
@@ -187,7 +187,7 @@ export default async function DashboardPage() {
         </div>
 
         {attempts.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-10 text-center">
+          <div className="rounded-xl border border-dashed p-6 text-center sm:p-10">
             <Target
               className="mx-auto size-6 text-muted-foreground"
               aria-hidden="true"

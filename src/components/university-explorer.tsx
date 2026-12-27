@@ -99,8 +99,8 @@ export function UniversityExplorer({
         </div>
       )}
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="min-w-56 flex-1 space-y-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+        <div className="w-full min-w-0 flex-1 space-y-2">
           <Label htmlFor="search">Search universities</Label>
           <div className="relative">
             <Search
@@ -116,7 +116,7 @@ export function UniversityExplorer({
             />
           </div>
         </div>
-        <div className="w-48 space-y-2">
+        <div className="w-full space-y-2 sm:w-48">
           <Label htmlFor="country">Country</Label>
           <Select value={country} onValueChange={setCountry}>
             <SelectTrigger id="country">
