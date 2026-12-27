@@ -16,6 +16,7 @@ export interface University {
   documents: string[];
   notes: string;
   selectivity: Selectivity;
+  website: string;
 }
 
 const DEFAULTS: Record<
@@ -278,6 +279,152 @@ const NAMES: Record<string, [string, string][]> = {
   ],
 };
 
+const WEBSITES: Record<string, string> = {
+  "Massachusetts Institute of Technology": "https://www.mit.edu",
+  "Stanford University": "https://www.stanford.edu",
+  "Carnegie Mellon University": "https://www.cmu.edu",
+  "University of California, Berkeley": "https://www.berkeley.edu",
+  "Georgia Institute of Technology": "https://www.gatech.edu",
+  "University of Illinois Urbana-Champaign": "https://illinois.edu",
+  "University of Michigan, Ann Arbor": "https://umich.edu",
+  "University of Washington": "https://www.washington.edu",
+  "University of California, Los Angeles": "https://www.ucla.edu",
+  "Cornell University": "https://www.cornell.edu",
+  "University of Toronto": "https://www.utoronto.ca",
+  "University of British Columbia": "https://www.ubc.ca",
+  "McGill University": "https://www.mcgill.ca",
+  "University of Waterloo": "https://uwaterloo.ca",
+  "University of Alberta": "https://www.ualberta.ca",
+  "University of Calgary": "https://www.ucalgary.ca",
+  "Queen's University": "https://www.queensu.ca",
+  "Dalhousie University": "https://www.dal.ca",
+  "University of Manitoba": "https://umanitoba.ca",
+  "Simon Fraser University": "https://www.sfu.ca",
+  "University of Oxford": "https://www.ox.ac.uk",
+  "University of Cambridge": "https://www.cam.ac.uk",
+  "Imperial College London": "https://www.imperial.ac.uk",
+  "University College London": "https://www.ucl.ac.uk",
+  "University of Edinburgh": "https://www.ed.ac.uk",
+  "University of Manchester": "https://www.manchester.ac.uk",
+  "University of Bristol": "https://www.bristol.ac.uk",
+  "University of Warwick": "https://warwick.ac.uk",
+  "University of Glasgow": "https://www.gla.ac.uk",
+  "Durham University": "https://www.durham.ac.uk",
+  "University of Melbourne": "https://www.unimelb.edu.au",
+  "University of Sydney": "https://www.sydney.edu.au",
+  "Australian National University": "https://www.anu.edu.au",
+  "University of Queensland": "https://www.uq.edu.au",
+  "Monash University": "https://www.monash.edu",
+  "University of New South Wales": "https://www.unsw.edu.au",
+  "University of Adelaide": "https://www.adelaide.edu.au",
+  "University of Western Australia": "https://www.uwa.edu.au",
+  "Deakin University": "https://www.deakin.edu.au",
+  "RMIT University": "https://www.rmit.edu.au",
+  "Technical University of Munich": "https://www.tum.de",
+  "RWTH Aachen University": "https://www.rwth-aachen.de",
+  "University of Heidelberg": "https://www.uni-heidelberg.de",
+  "Humboldt University of Berlin": "https://www.hu-berlin.de",
+  "University of Freiburg": "https://www.uni-freiburg.de",
+  "University of Cologne": "https://www.uni-koeln.de",
+  "University of Hamburg": "https://www.uni-hamburg.de",
+  "TU Berlin": "https://www.tu.berlin",
+  "University of Göttingen": "https://www.uni-goettingen.de",
+  "University of Stuttgart": "https://www.uni-stuttgart.de",
+  "Trinity College Dublin": "https://www.tcd.ie",
+  "University College Dublin": "https://www.ucd.ie",
+  "University College Cork": "https://www.ucc.ie",
+  "National University of Ireland, Galway": "https://www.universityofgalway.ie",
+  "Dublin City University": "https://www.dcu.ie",
+  "University of Limerick": "https://www.ul.ie",
+  "Maynooth University": "https://www.maynoothuniversity.ie",
+  "University of Galway": "https://www.universityofgalway.ie",
+  "Technological University Dublin": "https://www.tudublin.ie",
+  "Queen's University Belfast": "https://www.qub.ac.uk",
+  "National University of Singapore": "https://www.nus.edu.sg",
+  "Nanyang Technological University": "https://www.ntu.edu.sg",
+  "Singapore Management University": "https://www.smu.edu.sg",
+  "Singapore University of Technology and Design": "https://www.sutd.edu.sg",
+  "Singapore University of Social Sciences": "https://www.suss.edu.sg",
+  "Temasek Polytechnic": "https://www.tp.edu.sg",
+  "Nanyang Polytechnic": "https://www.nyp.edu.sg",
+  "Singapore Polytechnic": "https://www.sp.edu.sg",
+  "Republic Polytechnic": "https://www.rp.edu.sg",
+  "University of the Arts Singapore": "https://www.uas.edu.sg",
+  "University of Tokyo": "https://www.u-tokyo.ac.jp",
+  "Kyoto University": "https://www.kyoto-u.ac.jp",
+  "Tohoku University": "https://www.tohoku.ac.jp",
+  "Osaka University": "https://www.osaka-u.ac.jp",
+  "Nagoya University": "https://www.nagoya-u.ac.jp",
+  "Hokkaido University": "https://www.hokudai.ac.jp",
+  "Keio University": "https://www.keio.ac.jp",
+  "Waseda University": "https://www.waseda.jp",
+  "Tokyo Institute of Technology": "https://www.isct.ac.jp",
+  "Kobe University": "https://www.kobe-u.ac.jp",
+  "University of Amsterdam": "https://www.uva.nl",
+  "Erasmus University Rotterdam": "https://www.eur.nl",
+  "TU Delft": "https://www.tudelft.nl",
+  "Leiden University": "https://www.universiteitleiden.nl",
+  "Utrecht University": "https://www.uu.nl",
+  "Radboud University": "https://www.ru.nl",
+  "University of Groningen": "https://www.rug.nl",
+  "Maastricht University": "https://www.maastrichtuniversity.nl",
+  "Tilburg University": "https://www.tilburguniversity.edu",
+  "Wageningen University": "https://www.wur.nl",
+  "University of Auckland": "https://www.auckland.ac.nz",
+  "University of Otago": "https://www.otago.ac.nz",
+  "Victoria University of Wellington": "https://www.wgtn.ac.nz",
+  "University of Canterbury": "https://www.canterbury.ac.nz",
+  "Massey University": "https://www.massey.ac.nz",
+  "University of Waikato": "https://www.waikato.ac.nz",
+  "Lincoln University": "https://www.lincoln.ac.nz",
+  "University of Southern Queensland": "https://www.unisq.edu.au",
+  "Auckland University of Technology": "https://www.aut.ac.nz",
+  "WelTec Te Pukenga": "https://www.weltec.ac.nz",
+};
+
+export const FIELD_GUIDES: Record<string, string> = {
+  Engineering:
+    "Applied maths, physics and design. Degrees usually mix lab work, projects and internships; check accreditation if you plan to work as an engineer.",
+  "Computer Science":
+    "Programming, algorithms, systems and maths. Look for project-based courses, internship pipelines and access to research labs.",
+  Business:
+    "Management, finance, marketing and analytics. Case-study teaching is common; check whether the school is accredited (AACSB, EQUIS, AMBA).",
+  Medicine:
+    "Competitive and usually a longer degree with clinical placements. Entry often needs strong biology and chemistry plus an entrance test or interview.",
+  "Arts and Humanities":
+    "History, literature, languages, philosophy and media. Strong for research, writing, law and communications pathways.",
+  Sciences:
+    "Physics, chemistry, biology and maths. Lab access and research opportunities matter more than the brochure.",
+  "Health Sciences":
+    "Nursing, physiotherapy, public health and allied health. Clinical placements and professional registration routes are the key things to check.",
+  Arts: "Design, fine arts, music and performance. Portfolios or auditions are often part of admission.",
+  "Environmental Studies":
+    "Climate, ecology, sustainability and resource management. Fieldwork and interdisciplinary projects are common.",
+  Economics:
+    "Economic theory, statistics and policy. Strong maths is usually needed; check if the course leads to a research or professional track.",
+  Law: "Legal systems, reasoning and advocacy. Look for moot courts, clinics and whether the degree qualifies you for practice in your chosen country.",
+  Design:
+    "Product, visual, UX and architectural design. A portfolio is usually required; ask for studio hours and industry projects.",
+  "Natural Sciences":
+    "Biology, chemistry, physics and earth sciences. German public universities often pair strong research with low tuition.",
+  Humanities:
+    "Literature, history, languages and philosophy. Good for research, teaching, media and civil services.",
+  Technology:
+    "Applied computing, electronics and software. Practical, industry-aligned degrees; check placement and internship support.",
+  Pharmacy:
+    "Medicines, pharmacology and clinical practice. Check accreditation and licensure requirements.",
+  Hospitality:
+    "Hotel, tourism and event management. Paid internships and industry links are important.",
+  "Information Technology":
+    "Networking, software and systems. Often more applied than computer science; check certification and industry placement options.",
+  "Social Sciences":
+    "Sociology, psychology, politics and international relations. Research methods and internships matter.",
+  "Life Sciences":
+    "Molecular biology, genetics and biomedical science. Strong lab experience is essential for further study.",
+  Agriculture:
+    "Agronomy, animal science and food systems. Fieldwork and research stations are part of most degrees.",
+};
+
 export const COUNTRIES = Object.keys(NAMES);
 
 function slugify(value: string): string {
@@ -305,6 +452,7 @@ export const UNIVERSITIES: University[] = COUNTRIES.flatMap((country) => {
     documents: defaults.documents,
     notes: defaults.notes,
     selectivity: index < 3 ? "high" : index < 6 ? "medium" : "broad",
+    website: WEBSITES[name] ?? "",
   }));
 });
 
