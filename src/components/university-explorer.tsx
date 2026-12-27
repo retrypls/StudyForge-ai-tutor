@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import Link from "next/link";
+import { Search, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -13,14 +14,16 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import type { University } from "@/lib/ai/universities";
+import type { University, UniversityGuidance } from "@/lib/ai/universities";
 
 export function UniversityExplorer({
   universities,
   countries,
+  guidance,
 }: {
   universities: University[];
   countries: string[];
+  guidance: UniversityGuidance | null;
 }) {
   const [query, setQuery] = useState("");
   const [country, setCountry] = useState("All");
@@ -41,6 +44,60 @@ export function UniversityExplorer({
 
   return (
     <div className="space-y-4">
+      {guidance ? (
+        <Card className="border-primary/30 bg-primary/5">
+          <CardContent className="space-y-4">
+            <div className="flex items-start gap-3">
+              <Sparkles
+                className="mt-0.5 size-5 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+              <div>
+                <h2 className="font-display text-xl font-semibold">
+                  Suggested for you
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {guidance.headline}
+                </p>
+              </div>
+            </div>
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {guidance.suggestions.map(({ university, reason }) => (
+                <li key={university.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSelected(university)}
+                    className="w-full rounded-lg border bg-background p-3 text-left transition-colors hover:bg-muted/60"
+                  >
+                    <p className="font-medium">{university.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {university.city}, {university.country}
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">{reason}</p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
+          <p className="font-medium text-foreground">
+            No score-based suggestions yet
+          </p>
+          <p className="mt-1">
+            Complete a worksheet so we can suggest universities that match your
+            score.{" "}
+            <Link
+              href="/worksheets/new"
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              Build a worksheet
+            </Link>
+          </p>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-56 flex-1 space-y-2">
           <Label htmlFor="search">Search universities</Label>

@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { material } from "@/lib/db/app-schema";
 import { requireUser } from "@/lib/session";
 import { extractText } from "@/lib/ai/extract";
+import { verifyMaterialSubject } from "@/lib/ai/verify-subject";
+import { canonicalSubject } from "@/lib/subjects";
 
 export const runtime = "nodejs";
 
@@ -34,7 +36,14 @@ export async function POST(request: Request) {
 
   const form = await request.formData();
   const title = String(form.get("title") ?? "").trim();
-  const subject = String(form.get("subject") ?? "General").trim() || "General";
+  const subjectInput = String(form.get("subject") ?? "").trim();
+  const subject = canonicalSubject(subjectInput);
+  if (!subject) {
+    return NextResponse.json(
+      { error: "Select a subject from the list before adding material." },
+      { status: 400 },
+    );
+  }
   const files = form
     .getAll("file")
     .filter((entry): entry is File => entry instanceof File && entry.size > 0);
@@ -44,6 +53,7 @@ export async function POST(request: Request) {
   let sourceType = requestedSourceType || "text";
   const warnings: string[] = [];
   const fileNames: string[] = [];
+  const extracted: { name: string; text: string }[] = [];
 
   if (files.length > 0) {
     const parts: string[] = [];
@@ -59,6 +69,7 @@ export async function POST(request: Request) {
               : body,
           );
           fileNames.push(file.name);
+          extracted.push({ name: file.name, text: body });
         }
         if (result.warning) warnings.push(`${file.name}: ${result.warning}`);
         if (file === files[0]) sourceType = result.sourceType;
@@ -74,9 +85,9 @@ export async function POST(request: Request) {
     }
     text = parts.join("\n\n").trim();
     if (files.length > 1) sourceType = "mixed";
+  } else if (text) {
+    extracted.push({ name: "Pasted notes", text });
   }
-
-  const warning = warnings.length > 0 ? warnings.join(" ") : undefined;
 
   if (text.length < 80) {
     return NextResponse.json(
@@ -84,12 +95,40 @@ export async function POST(request: Request) {
         error:
           "We need at least a short paragraph of material to build a worksheet from.",
         warning:
-          warning ??
-          "Paste the text of your chapter, notes or document so we can build questions from it.",
+          warnings.length > 0
+            ? warnings.join(" ")
+            : "Paste the text of your chapter, notes or document so we can build questions from it.",
       },
       { status: 400 },
     );
   }
+
+  const subjectChecks = await Promise.all(
+    extracted.map(async (item) => ({
+      item,
+      check: await verifyMaterialSubject(item.text, subject),
+    })),
+  );
+
+  for (const { item, check } of subjectChecks) {
+    if (!check || check.matches) continue;
+    if (check.confidence === "low") {
+      warnings.push(
+        `We could not confidently confirm that “${item.name}” is ${subject} material (it may be ${check.detected}).`,
+      );
+      continue;
+    }
+    return NextResponse.json(
+      {
+        error: `“${item.name}” looks like ${check.detected} material, not ${subject}. Select ${check.detected} or upload the right document.`,
+        declaredSubject: subject,
+        detectedSubject: check.detected,
+      },
+      { status: 400 },
+    );
+  }
+
+  const warning = warnings.length > 0 ? warnings.join(" ") : undefined;
 
   const [row] = await db
     .insert(material)

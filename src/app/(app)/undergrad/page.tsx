@@ -1,8 +1,12 @@
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { profile } from "@/lib/db/app-schema";
+import { attempt, profile, worksheet } from "@/lib/db/app-schema";
 import { getSession } from "@/lib/session";
-import { COUNTRIES, UNIVERSITIES } from "@/lib/ai/universities";
+import {
+  COUNTRIES,
+  UNIVERSITIES,
+  suggestUniversities,
+} from "@/lib/ai/universities";
 import { EXAMS } from "@/lib/ai/exams";
 import { UniversityExplorer } from "@/components/university-explorer";
 import { ExamPlanner } from "@/components/exam-planner";
@@ -10,11 +14,42 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export default async function UndergradPage() {
   const session = await getSession();
+  const userId = session!.user.id;
   const [studentProfile] = await db
     .select()
     .from(profile)
-    .where(eq(profile.userId, session!.user.id))
+    .where(eq(profile.userId, userId))
     .limit(1);
+
+  const attempts = await db
+    .select({
+      score: attempt.score,
+      total: attempt.total,
+      subject: worksheet.subject,
+    })
+    .from(attempt)
+    .innerJoin(worksheet, eq(attempt.worksheetId, worksheet.id))
+    .where(eq(attempt.userId, userId))
+    .orderBy(desc(attempt.createdAt))
+    .limit(50);
+
+  const totalScore = attempts.reduce((sum, row) => sum + row.score, 0);
+  const totalMarks = attempts.reduce((sum, row) => sum + row.total, 0);
+  const averageScore = totalMarks
+    ? Math.round((totalScore / totalMarks) * 100)
+    : null;
+  const recentSubjects = [
+    ...new Set(
+      attempts
+        .map((row) => row.subject)
+        .filter((subject) => subject && subject !== "General"),
+    ),
+  ].slice(0, 4);
+
+  const guidance =
+    averageScore !== null
+      ? suggestUniversities(averageScore, recentSubjects)
+      : null;
 
   const grade = studentProfile ? Number(studentProfile.grade) : 12;
   const isSenior = grade >= 11;
@@ -42,6 +77,7 @@ export default async function UndergradPage() {
           <UniversityExplorer
             universities={UNIVERSITIES}
             countries={COUNTRIES}
+            guidance={guidance}
           />
         </TabsContent>
 

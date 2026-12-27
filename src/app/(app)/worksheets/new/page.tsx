@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Textarea } from "@/components/ui/textarea";
 import { DeleteMaterialButton } from "@/components/delete-material-button";
+import { SUBJECTS } from "@/lib/subjects";
 import {
   Select,
   SelectContent,
@@ -41,7 +42,7 @@ export default function NewWorksheetPage() {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [materialId, setMaterialId] = useState<string>("");
   const [title, setTitle] = useState("");
-  const [subject, setSubject] = useState("General");
+  const [subject, setSubject] = useState("");
   const [count, setCount] = useState(10);
   const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">(
     "medium",
@@ -54,6 +55,7 @@ export default function NewWorksheetPage() {
   const [uploading, setUploading] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [materialError, setMaterialError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
 
   const loadMaterials = useCallback(async () => {
@@ -97,9 +99,13 @@ export default function NewWorksheetPage() {
 
   async function uploadFiles() {
     if (pendingFiles.length === 0) return;
+    if (!subject) {
+      setMaterialError("Select a subject before adding files.");
+      return;
+    }
 
     setUploading(true);
-    setError(null);
+    setMaterialError(null);
     setWarning(null);
 
     const form = new FormData();
@@ -120,7 +126,7 @@ export default function NewWorksheetPage() {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        setError(
+        setMaterialError(
           data.warning ?? data.error ?? "We could not read those files. Try another set.",
         );
         if (data.warning) setWarning(data.warning);
@@ -142,8 +148,13 @@ export default function NewWorksheetPage() {
   }
 
   async function savePastedText() {
+    if (!subject) {
+      setMaterialError("Select a subject before saving your notes.");
+      return;
+    }
+
     setUploading(true);
-    setError(null);
+    setMaterialError(null);
     setWarning(null);
 
     const form = new FormData();
@@ -156,7 +167,7 @@ export default function NewWorksheetPage() {
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      setError(data.warning ?? data.error ?? "We could not save that text.");
+      setMaterialError(data.warning ?? data.error ?? "We could not save that text.");
       if (data.warning) setWarning(data.warning);
       setUploading(false);
       return;
@@ -224,6 +235,28 @@ export default function NewWorksheetPage() {
 
         <Card>
           <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="subject">
+                Subject <span className="text-destructive">*</span>
+              </Label>
+              <Select value={subject} onValueChange={setSubject}>
+                <SelectTrigger id="subject" className="w-full sm:w-72">
+                  <SelectValue placeholder="Choose a subject" />
+                </SelectTrigger>
+                <SelectContent>
+                  {SUBJECTS.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Required. We check every file against this subject with AI before
+                adding it.
+              </p>
+            </div>
+
             <div className="flex flex-wrap items-center gap-3">
               <input
                 ref={fileInput}
@@ -284,7 +317,7 @@ export default function NewWorksheetPage() {
                   <Button
                     type="button"
                     onClick={uploadFiles}
-                    disabled={uploading}
+                    disabled={uploading || !subject}
                   >
                     {uploading ? (
                       <>
@@ -325,11 +358,22 @@ export default function NewWorksheetPage() {
                 type="button"
                 variant="secondary"
                 onClick={savePastedText}
-                disabled={uploading || pastedText.trim().length < 80}
+                disabled={uploading || !subject || pastedText.trim().length < 80}
               >
                 {uploading ? "Saving…" : "Save pasted text"}
               </Button>
+              {!subject ? (
+                <p className="text-xs text-muted-foreground">
+                  Choose a subject above to save this material.
+                </p>
+              ) : null}
             </div>
+
+            {materialError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {materialError}
+              </p>
+            ) : null}
 
             {warning ? (
               <p className="text-sm text-muted-foreground">{warning}</p>
@@ -386,25 +430,14 @@ export default function NewWorksheetPage() {
 
         <Card>
           <CardContent className="space-y-6">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="title">Worksheet name</Label>
-                <Input
-                  id="title"
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                  placeholder="Optional — we will name it for you"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="subject">Subject</Label>
-                <Input
-                  id="subject"
-                  value={subject}
-                  onChange={(event) => setSubject(event.target.value)}
-                  placeholder="e.g. Chemistry"
-                />
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="title">Worksheet name</Label>
+              <Input
+                id="title"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="Optional — we will name it for you"
+              />
             </div>
 
             <div className="space-y-3">

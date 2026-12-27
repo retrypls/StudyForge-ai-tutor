@@ -1,3 +1,5 @@
+export type Selectivity = "high" | "medium" | "broad";
+
 export interface University {
   id: string;
   name: string;
@@ -13,6 +15,7 @@ export interface University {
   scholarships: string;
   documents: string[];
   notes: string;
+  selectivity: Selectivity;
 }
 
 const DEFAULTS: Record<
@@ -301,6 +304,7 @@ export const UNIVERSITIES: University[] = COUNTRIES.flatMap((country) => {
     scholarships: defaults.scholarships,
     documents: defaults.documents,
     notes: defaults.notes,
+    selectivity: index < 3 ? "high" : index < 6 ? "medium" : "broad",
   }));
 });
 
@@ -316,4 +320,118 @@ export function searchUniversities(query: string, country?: string) {
       university.fields.some((field) => field.toLowerCase().includes(q))
     );
   });
+}
+
+const SUBJECT_FIELDS: Record<string, string[]> = {
+  Mathematics: ["engineering", "computer science", "sciences", "economics", "business", "technology"],
+  Physics: ["engineering", "computer science", "sciences", "natural sciences", "technology"],
+  Chemistry: ["sciences", "natural sciences", "medicine", "health sciences", "pharmacy", "life sciences"],
+  Biology: ["medicine", "health sciences", "life sciences", "sciences", "pharmacy", "agriculture", "environmental"],
+  Science: ["sciences", "engineering", "medicine", "health sciences", "natural sciences", "technology", "environmental"],
+  "Environmental Studies": ["environmental", "life sciences", "agriculture", "sciences"],
+  "Computer Science": ["computer science", "information technology", "technology", "engineering", "design"],
+  English: ["humanities", "arts", "law", "social sciences"],
+  Hindi: ["humanities", "arts"],
+  History: ["humanities", "arts", "law", "social sciences"],
+  Geography: ["social sciences", "environmental", "humanities", "agriculture"],
+  Civics: ["law", "social sciences", "humanities"],
+  Economics: ["economics", "business", "social sciences"],
+  "Business Studies": ["business", "economics", "hospitality"],
+  Accountancy: ["business", "economics"],
+  "Social Science": ["social sciences", "humanities", "law", "economics", "business"],
+  "General Knowledge": [],
+};
+
+function fieldMatches(field: string, keywords: string[]): boolean {
+  const lower = field.toLowerCase();
+  return keywords.some(
+    (keyword) => lower.includes(keyword) || keyword.includes(lower),
+  );
+}
+
+function matchedFields(university: University, subjects: string[]): string[] {
+  const keywords = subjects.flatMap((subject) => SUBJECT_FIELDS[subject] ?? []);
+  if (keywords.length === 0) return [];
+  return university.fields.filter((field) => fieldMatches(field, keywords));
+}
+
+export interface UniversitySuggestion {
+  university: University;
+  reason: string;
+  matchedFields: string[];
+}
+
+export interface UniversityGuidance {
+  band: Selectivity;
+  averageScore: number;
+  headline: string;
+  suggestions: UniversitySuggestion[];
+}
+
+/**
+ * Recommends universities that fit the student's average worksheet score,
+ * preferring programmes that line up with the subjects they have practised.
+ */
+export function suggestUniversities(
+  averageScore: number,
+  subjects: string[] = [],
+  limit = 6,
+): UniversityGuidance {
+  const band: Selectivity =
+    averageScore >= 85 ? "high" : averageScore >= 68 ? "medium" : "broad";
+
+  const byCountry = new Map<string, University[]>();
+  for (const university of UNIVERSITIES) {
+    if (university.selectivity !== band) continue;
+    const list = byCountry.get(university.country) ?? [];
+    list.push(university);
+    byCountry.set(university.country, list);
+  }
+
+  for (const list of byCountry.values()) {
+    list.sort(
+      (a, b) =>
+        matchedFields(b, subjects).length - matchedFields(a, subjects).length,
+    );
+  }
+
+  const picked: University[] = [];
+  let round = 0;
+  while (picked.length < limit) {
+    let added = false;
+    for (const list of byCountry.values()) {
+      const university = list[round];
+      if (!university) continue;
+      picked.push(university);
+      added = true;
+      if (picked.length >= limit) break;
+    }
+    if (!added) break;
+    round += 1;
+  }
+
+  const bandLabel =
+    band === "high"
+      ? "highly selective"
+      : band === "medium"
+        ? "selective"
+        : "welcoming";
+
+  const suggestions = picked.map((university) => {
+    const matched = matchedFields(university, subjects);
+    const reason =
+      matched.length > 0 && subjects.length > 0
+        ? `Strong in ${matched.slice(0, 2).join(" and ")} — matches your recent ${subjects.slice(0, 2).join(" and ")} work.`
+        : `A ${bandLabel} option that fits your ${Math.round(averageScore)}% average.`;
+    return { university, reason, matchedFields: matched };
+  });
+
+  const headline =
+    band === "high"
+      ? `Your ${Math.round(averageScore)}% average puts highly selective universities within reach.`
+      : band === "medium"
+        ? `With a ${Math.round(averageScore)}% average, selective universities are a realistic target.`
+        : `Your ${Math.round(averageScore)}% average is still growing. These universities are a good fit while you build it up.`;
+
+  return { band, averageScore: Math.round(averageScore), headline, suggestions };
 }
