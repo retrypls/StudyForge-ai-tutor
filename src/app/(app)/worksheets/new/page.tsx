@@ -184,7 +184,11 @@ export default function NewWorksheetPage() {
 
   async function createWorksheet() {
     if (!materialId) {
-      setError("Add your material first.");
+      setError("Add or choose the material for this worksheet first.");
+      return;
+    }
+    if (!subject) {
+      setError("Choose a subject before building the worksheet.");
       return;
     }
 
@@ -220,6 +224,12 @@ export default function NewWorksheetPage() {
     router.push(`/worksheets/${data.worksheet.id}`);
   }
 
+  const buildBlocker = !materialId
+    ? "Add or choose the material for this worksheet first."
+    : !subject
+      ? "Choose a subject above to unlock building."
+      : null;
+
   return (
     <div className="space-y-8">
       <div>
@@ -252,9 +262,9 @@ export default function NewWorksheetPage() {
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                Required. Choose Physics, Mathematics, Biology, Chemistry or
-                English. We check every file against this subject with AI before
-                adding it.
+                Required to add material and to build a worksheet. Choose Physics,
+                Mathematics, Biology, Chemistry or English. We check every file
+                against this subject with AI before adding it.
               </p>
             </div>
 
@@ -524,7 +534,10 @@ export default function NewWorksheetPage() {
               </p>
             ) : null}
 
-            <Button onClick={createWorksheet} disabled={creating}>
+            <Button
+              onClick={createWorksheet}
+              disabled={Boolean(buildBlocker) || creating || uploading}
+            >
               {creating ? (
                 <>
                   <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
@@ -537,6 +550,9 @@ export default function NewWorksheetPage() {
                 </>
               )}
             </Button>
+            {buildBlocker ? (
+              <p className="text-xs text-muted-foreground">{buildBlocker}</p>
+            ) : null}
           </CardContent>
         </Card>
       </section>
