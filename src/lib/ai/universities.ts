@@ -322,6 +322,48 @@ export function searchUniversities(query: string, country?: string) {
   });
 }
 
+export function getUniversityById(id: string): University | undefined {
+  return UNIVERSITIES.find((university) => university.id === id);
+}
+
+export function scoreBand(averageScore: number): Selectivity {
+  return averageScore >= 85 ? "high" : averageScore >= 68 ? "medium" : "broad";
+}
+
+export interface UniversityFit {
+  level: "match" | "stretch" | "backup";
+  label: string;
+  detail: string;
+}
+
+export function universityFit(
+  university: University,
+  averageScore: number,
+): UniversityFit {
+  const band = scoreBand(averageScore);
+  const order: Record<Selectivity, number> = { high: 2, medium: 1, broad: 0 };
+  const score = Math.round(averageScore);
+  if (university.selectivity === band) {
+    return {
+      level: "match",
+      label: "Fits your current score",
+      detail: `Your ${score}% average lines up with this ${university.selectivity === "high" ? "highly selective" : university.selectivity === "medium" ? "selective" : "welcoming"} university.`,
+    };
+  }
+  if (order[university.selectivity] > order[band]) {
+    return {
+      level: "stretch",
+      label: "Stretch choice",
+      detail: `This is a more competitive option for your ${score}% average. Keep raising your score and treat it as a target.`,
+    };
+  }
+  return {
+    level: "backup",
+    label: "Solid backup",
+    detail: `This is comfortably within reach at your ${score}% average, so it makes a good safety choice.`,
+  };
+}
+
 const SUBJECT_FIELDS: Record<string, string[]> = {
   Mathematics: ["engineering", "computer science", "sciences", "economics", "business", "technology"],
   Physics: ["engineering", "computer science", "sciences", "natural sciences", "technology"],
@@ -377,8 +419,7 @@ export function suggestUniversities(
   subjects: string[] = [],
   limit = 6,
 ): UniversityGuidance {
-  const band: Selectivity =
-    averageScore >= 85 ? "high" : averageScore >= 68 ? "medium" : "broad";
+  const band: Selectivity = scoreBand(averageScore);
 
   const byCountry = new Map<string, University[]>();
   for (const university of UNIVERSITIES) {

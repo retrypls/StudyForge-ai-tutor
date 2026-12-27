@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Search, Sparkles } from "lucide-react";
+import { ArrowRight, Search, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -13,7 +13,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import type { University, UniversityGuidance } from "@/lib/ai/universities";
 
 export function UniversityExplorer({
@@ -27,7 +26,6 @@ export function UniversityExplorer({
 }) {
   const [query, setQuery] = useState("");
   const [country, setCountry] = useState("All");
-  const [selected, setSelected] = useState<University | null>(null);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -64,17 +62,20 @@ export function UniversityExplorer({
             <ul className="grid gap-3 sm:grid-cols-2">
               {guidance.suggestions.map(({ university, reason }) => (
                 <li key={university.id}>
-                  <button
-                    type="button"
-                    onClick={() => setSelected(university)}
-                    className="w-full rounded-lg border bg-background p-3 text-left transition-colors hover:bg-muted/60"
+                  <Link
+                    href={`/undergrad/${university.id}`}
+                    className="flex h-full w-full flex-col rounded-lg border bg-background p-3 text-left transition-colors hover:bg-muted/60"
                   >
                     <p className="font-medium">{university.name}</p>
                     <p className="text-xs text-muted-foreground">
                       {university.city}, {university.country}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">{reason}</p>
-                  </button>
+                    <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary">
+                      Explore in depth
+                      <ArrowRight className="size-3" aria-hidden="true" />
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -141,10 +142,9 @@ export function UniversityExplorer({
       <ul className="grid gap-3 sm:grid-cols-2">
         {results.map((university) => (
           <li key={university.id}>
-            <button
-              type="button"
-              onClick={() => setSelected(university)}
-              className="w-full rounded-xl border p-4 text-left transition-colors hover:bg-muted/50"
+            <Link
+              href={`/undergrad/${university.id}`}
+              className="flex h-full w-full flex-col rounded-xl border p-4 text-left transition-colors hover:bg-muted/50"
             >
               <p className="font-medium">{university.name}</p>
               <p className="text-sm text-muted-foreground">
@@ -153,7 +153,11 @@ export function UniversityExplorer({
               <p className="mt-2 text-xs text-muted-foreground">
                 {university.fields.slice(0, 3).join(" · ")}
               </p>
-            </button>
+              <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-primary">
+                Explore in depth
+                <ArrowRight className="size-3" aria-hidden="true" />
+              </span>
+            </Link>
           </li>
         ))}
       </ul>
@@ -166,84 +170,6 @@ export function UniversityExplorer({
           </p>
         </div>
       ) : null}
-
-      {selected ? (
-        <Card>
-          <CardContent className="space-y-4">
-            <div>
-              <h2 className="font-display text-xl font-semibold">
-                {selected.name}
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {selected.city}, {selected.country} · {selected.type}
-              </p>
-            </div>
-
-            <dl className="grid gap-3 text-sm sm:grid-cols-2">
-              <div>
-                <dt className="font-medium">Subjects</dt>
-                <dd className="text-muted-foreground">
-                  {selected.fields.join(", ")}
-                </dd>
-              </div>
-              <div>
-                <dt className="font-medium">Entrance tests</dt>
-                <dd className="text-muted-foreground">
-                  {selected.entranceTests.length
-                    ? selected.entranceTests.join(", ")
-                    : "Direct application with academic records"}
-                </dd>
-              </div>
-              <div>
-                <dt className="font-medium">English requirement</dt>
-                <dd className="text-muted-foreground">
-                  {selected.englishTest}
-                </dd>
-              </div>
-              <div>
-                <dt className="font-medium">Applications open</dt>
-                <dd className="text-muted-foreground">
-                  {selected.applicationWindow}
-                </dd>
-              </div>
-              <div>
-                <dt className="font-medium">Intakes</dt>
-                <dd className="text-muted-foreground">
-                  {selected.intakes.join(", ")}
-                </dd>
-              </div>
-              <div>
-                <dt className="font-medium">Cost</dt>
-                <dd className="text-muted-foreground">{selected.costBand}</dd>
-              </div>
-              <div>
-                <dt className="font-medium">Scholarships</dt>
-                <dd className="text-muted-foreground">
-                  {selected.scholarships}
-                </dd>
-              </div>
-              <div>
-                <dt className="font-medium">Documents</dt>
-                <dd className="text-muted-foreground">
-                  {selected.documents.join(", ")}
-                </dd>
-              </div>
-            </dl>
-
-            <p className="rounded-lg bg-muted p-3 text-sm">{selected.notes}</p>
-
-            <ButtonClose onClose={() => setSelected(null)} />
-          </CardContent>
-        </Card>
-      ) : null}
     </div>
-  );
-}
-
-function ButtonClose({ onClose }: { onClose: () => void }) {
-  return (
-    <Button type="button" variant="outline" size="sm" onClick={onClose}>
-      Close
-    </Button>
   );
 }
