@@ -58,6 +58,24 @@ function notifyUnlocked() {
 }
 
 /**
+ * Newer iOS Safari exposes an AudioSession API. Declaring "playback" stops the
+ * page's audio being silenced by the ringer switch, which matters because this
+ * app's ambience and feedback are part of the experience.
+ */
+function preferPlaybackAudioSession() {
+  if (typeof navigator === "undefined") return;
+  const session = (
+    navigator as Navigator & { audioSession?: { type?: string } }
+  ).audioSession;
+  if (!session) return;
+  try {
+    session.type = "playback";
+  } catch {
+    // Older Safari treats audioSession as read-only; ignore.
+  }
+}
+
+/**
  * Must be called from inside a real user gesture (tap, click, key press).
  * iPhones and Android browsers keep the audio session locked until this
  * happens, so every first interaction retries it until playback starts.
@@ -65,6 +83,8 @@ function notifyUnlocked() {
 export function unlockAudioSession() {
   const context = getAudioContext();
   if (!context) return;
+
+  preferPlaybackAudioSession();
 
   if (!audioUnlocked) {
     // The classic iOS unlock: start a silent buffer inside the gesture.

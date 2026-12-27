@@ -86,8 +86,12 @@ export function AmbientMusic() {
       }
     };
 
-    const unsubscribe = onAudioUnlock(start);
-    void load();
+    const unsubscribe = onAudioUnlock(() => {
+      start();
+      // Only download the 4 MB track after the first real interaction so
+      // mobile users are not charged for data they may never hear.
+      void load();
+    });
     start();
 
     return () => {

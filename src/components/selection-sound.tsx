@@ -23,7 +23,9 @@ export function SelectionSound() {
     let lastTick = 0;
     const trigger = () => {
       const now = Date.now();
-      if (now - lastTick < 90) return;
+      // pointerup, click and keydown can all fire for one selection on
+      // mobile; keep it to a single tick.
+      if (now - lastTick < 300) return;
       lastTick = now;
       unlockAudioSession();
       playTick();
