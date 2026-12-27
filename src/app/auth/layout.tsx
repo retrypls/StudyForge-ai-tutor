@@ -14,7 +14,7 @@ export default function AuthLayout({
           className="mb-8 flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           <Sparkles className="size-4 text-primary" aria-hidden="true" />
-          AI Tutor
+          StudyForge
         </Link>
         <div className="rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
           {children}

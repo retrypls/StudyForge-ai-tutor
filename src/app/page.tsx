@@ -53,7 +53,7 @@ export default function Home() {
         <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-4">
           <Link href="/" className="flex items-center gap-2">
             <Sparkles className="size-5 text-primary" aria-hidden="true" />
-            <span className="font-display text-lg font-semibold">AI Tutor</span>
+            <span className="font-display text-lg font-semibold">StudyForge</span>
           </Link>
           <div className="flex items-center gap-3">
             <Button asChild size="sm">
@@ -152,7 +152,7 @@ export default function Home() {
 
       <footer className="border-t">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-2 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <span>AI Tutor — worksheets, tutoring and university guidance.</span>
+          <span>StudyForge — worksheets, tutoring and university guidance.</span>
           <Link
             href="/auth/sign-in"
             className="font-medium text-foreground underline underline-offset-4"

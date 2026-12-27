@@ -43,7 +43,7 @@ const playfair = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "AI Tutor — worksheets, doubts and university guidance",
+  title: "StudyForge — worksheets, doubts and university guidance",
   description:
     "Build graded worksheets from your own material, get your doubts answered, and plan your path to a university abroad.",
 };

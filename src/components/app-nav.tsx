@@ -55,7 +55,7 @@ export function BrandMark() {
   return (
     <Link href="/dashboard" className="flex items-center gap-2">
       <GraduationCap className="size-5 text-primary" aria-hidden="true" />
-      <span className="font-display text-lg font-semibold">AI Tutor</span>
+      <span className="font-display text-lg font-semibold">StudyForge</span>
     </Link>
   );
 }
