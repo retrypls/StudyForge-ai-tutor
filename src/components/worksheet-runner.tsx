@@ -41,6 +41,27 @@ export type RunnerWorksheet = {
 
 type AnswerValue = string | Record<string, string>;
 
+function hasAnyAnswer(value: AnswerValue | undefined) {
+  if (!value) return false;
+  if (typeof value === "string") return value.trim().length > 0;
+  return Object.values(value).some((entry) => entry.trim().length > 0);
+}
+
+function isCompleteAnswer(
+  question: RunnerQuestion,
+  value: AnswerValue | undefined,
+) {
+  if (!hasAnyAnswer(value)) return false;
+  if (question.type === "match") {
+    const map = value as Record<string, string>;
+    return (
+      question.leftOptions.length > 0 &&
+      question.leftOptions.every((left) => Boolean(map[left]?.trim()))
+    );
+  }
+  return true;
+}
+
 export function WorksheetRunner({
   worksheet,
   questions,
@@ -60,6 +81,11 @@ export function WorksheetRunner({
   const [startedAt] = useState(() => Date.now());
   const [restoring, setRestoring] = useState(true);
   const hydrated = useRef(false);
+  const answersRef = useRef(answers);
+
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
 
   useEffect(() => {
     let active = true;
@@ -90,7 +116,10 @@ export function WorksheetRunner({
   }, [answers, checked, hintsUsed, worksheet.id]);
 
   const answeredCount = useMemo(
-    () => questions.filter((question) => answers[question.id]).length,
+    () =>
+      questions.filter((question) =>
+        isCompleteAnswer(question, answers[question.id]),
+      ).length,
     [answers, questions],
   );
 
@@ -106,8 +135,9 @@ export function WorksheetRunner({
 
   async function checkAnswer(question: RunnerQuestion) {
     const value = answers[question.id];
-    if (!value || checking) return;
+    if (!hasAnyAnswer(value) || checking) return;
 
+    const submittedValue = JSON.stringify(value);
     setChecking(question.id);
     setError(null);
 
@@ -126,6 +156,12 @@ export function WorksheetRunner({
       }
 
       const correct = Boolean(data.correct);
+
+      // Drop the verdict if the student edited the answer while it was in flight.
+      if (JSON.stringify(answersRef.current[question.id]) !== submittedValue) {
+        return;
+      }
+
       setChecked((previous) => ({
         ...previous,
         [question.id]: {
@@ -186,7 +222,7 @@ export function WorksheetRunner({
       }
 
       toast.success(`Scored ${data.review.percentage}%`);
-      void clearDraft(worksheet.id);
+      await clearDraft(worksheet.id);
       router.push(`/results/${data.attempt.id}`);
     } catch {
       setError(
@@ -353,7 +389,9 @@ export function WorksheetRunner({
                       size="sm"
                       onClick={() => void checkAnswer(question)}
                       disabled={
-                        !answers[question.id] || checking !== null || restoring
+                        !hasAnyAnswer(answers[question.id]) ||
+                        checking !== null ||
+                        restoring
                       }
                     >
                       {checking === question.id ? (

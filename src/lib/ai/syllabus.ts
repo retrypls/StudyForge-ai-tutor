@@ -83,7 +83,7 @@ export const TOPICS: Topic[] = [
       "Rationals are fractions of integers; irrational numbers like √2 never end and never repeat.",
     keyPoints: [
       "A rational number is p/q where q ≠ 0",
-      "√2, π and 3.142857 are irrational",
+      "√2, √3 and π are irrational numbers",
       "Rationalising means removing the radical from a denominator",
       "Converting decimals to fractions: 0.75 = 3/4",
     ],

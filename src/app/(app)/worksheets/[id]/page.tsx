@@ -39,13 +39,24 @@ export default async function WorksheetPage({
     const answer = item.answer as Record<string, unknown>;
     const isMatch = item.type === "match";
     const pairs = (answer.pairs ?? {}) as Record<string, string>;
+    const storedRightOptions = Array.isArray(answer.rightOptions)
+      ? (answer.rightOptions as unknown[]).filter(
+          (option): option is string => typeof option === "string",
+        )
+      : [];
+    const rightOptions =
+      storedRightOptions.length > 0
+        ? storedRightOptions
+        : Object.values(pairs).filter(
+            (value): value is string => typeof value === "string",
+          );
 
     return {
       id: item.id,
       position: item.position,
       type: item.type,
       prompt: item.prompt,
-      options: isMatch ? ((answer.rightOptions as string[]) ?? []) : item.options,
+      options: isMatch ? rightOptions : item.options,
       leftOptions: isMatch ? Object.keys(pairs) : [],
       hints: isPractice
         ? buildPracticeHints({

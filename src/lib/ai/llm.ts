@@ -59,21 +59,29 @@ function balancedSlice(content: string, start: number): string | null {
 
 function parseJsonContent<T>(content: string): T | null {
   const cleaned = stripCodeFence(content);
-  const candidates = [cleaned];
+  const candidates: string[] = [cleaned];
+
+  // Balanced containers starting at the first opening bracket come first so a
+  // JSON array wrapped in prose is not misread as its first object.
+  const starts = [cleaned.indexOf("{"), cleaned.indexOf("[")]
+    .filter((index) => index !== -1)
+    .sort((a, b) => a - b);
+  for (const start of starts) {
+    const balanced = balancedSlice(cleaned, start);
+    if (balanced) candidates.push(balanced);
+  }
+
   const objectStart = cleaned.indexOf("{");
   const objectEnd = cleaned.lastIndexOf("}");
   if (objectStart !== -1 && objectEnd > objectStart) {
     candidates.push(cleaned.slice(objectStart, objectEnd + 1));
-    const balancedObject = balancedSlice(cleaned, objectStart);
-    if (balancedObject) candidates.push(balancedObject);
   }
   const arrayStart = cleaned.indexOf("[");
   const arrayEnd = cleaned.lastIndexOf("]");
   if (arrayStart !== -1 && arrayEnd > arrayStart) {
     candidates.push(cleaned.slice(arrayStart, arrayEnd + 1));
-    const balancedArray = balancedSlice(cleaned, arrayStart);
-    if (balancedArray) candidates.push(balancedArray);
   }
+
   for (const candidate of candidates) {
     try {
       return JSON.parse(candidate) as T;

@@ -137,8 +137,18 @@ export function buildStudyPlan(
   if (!exam) return null;
 
   const start = new Date();
-  const end = new Date(examDate);
-  if (Number.isNaN(end.getTime()) || end.getTime() <= start.getTime()) {
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(examDate.trim());
+  if (!dateMatch) return null;
+  const year = Number(dateMatch[1]);
+  const month = Number(dateMatch[2]);
+  const day = Number(dateMatch[3]);
+  const end = new Date(year, month - 1, day, 23, 59, 59, 999);
+  if (
+    end.getFullYear() !== year ||
+    end.getMonth() !== month - 1 ||
+    end.getDate() !== day ||
+    end.getTime() <= start.getTime()
+  ) {
     return null;
   }
   const diffWeeks = Math.max(
@@ -182,10 +192,16 @@ export function buildStudyPlan(
     exam,
     weeks: diffWeeks,
     weeklyHours: exam.weeklyHours,
-    startDate: start.toISOString().slice(0, 10),
+    startDate: localIsoDate(start),
     examDate,
     weeks_plan,
   };
+}
+
+function localIsoDate(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 export function examById(id: string): ExamInfo | undefined {

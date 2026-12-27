@@ -1,7 +1,6 @@
-const CACHE_NAME = "studyforge-v1";
+const CACHE_NAME = "studyforge-v2";
 const OFFLINE_URL = "/offline";
 const PRECACHE_URLS = [
-  OFFLINE_URL,
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
@@ -10,12 +9,34 @@ const PRECACHE_URLS = [
   "/icons/apple-touch-icon.png",
 ];
 
+async function precacheOfflinePage(cache) {
+  const response = await fetch(OFFLINE_URL, { cache: "reload" });
+  if (!response.ok) return;
+  const html = await response.clone().text();
+  await cache.put(OFFLINE_URL, response);
+
+  const assetUrls = new Set();
+  for (const match of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)) {
+    assetUrls.add(match[1]);
+  }
+  await Promise.all(
+    [...assetUrls].map(async (assetUrl) => {
+      try {
+        const assetResponse = await fetch(assetUrl, { cache: "reload" });
+        if (assetResponse.ok) await cache.put(assetUrl, assetResponse);
+      } catch {
+        // The offline page still loads without a missing optional chunk.
+      }
+    }),
+  );
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
-      await Promise.all(
-        PRECACHE_URLS.map(async (url) => {
+      await Promise.all([
+        ...PRECACHE_URLS.map(async (url) => {
           try {
             const response = await fetch(url, { cache: "reload" });
             if (response.ok) await cache.put(url, response);
@@ -23,7 +44,8 @@ self.addEventListener("install", (event) => {
             // A missing optional asset should not block installation.
           }
         }),
-      );
+        precacheOfflinePage(cache).catch(() => {}),
+      ]);
       await self.skipWaiting();
     })(),
   );

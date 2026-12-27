@@ -472,9 +472,20 @@ export function generateWorksheet(
     });
   }
 
+  const seenTerms = new Set<string>();
+  const seenMeanings = new Set<string>();
+  const matchDefinitions = definitions.filter((entry) => {
+    const term = entry.definition.term.toLowerCase();
+    const meaning = entry.definition.meaning.toLowerCase();
+    if (seenTerms.has(term) || seenMeanings.has(meaning)) return false;
+    seenTerms.add(term);
+    seenMeanings.add(meaning);
+    return true;
+  });
+
   // Match the following
-  for (let i = 0; i + 3 < definitions.length; i++) {
-    const group = definitions.slice(i, i + 4);
+  for (let i = 0; i + 3 < matchDefinitions.length; i++) {
+    const group = matchDefinitions.slice(i, i + 4);
     candidates.push({
       weight: { easy: 1, medium: 3, hard: 4 },
       build: () => {

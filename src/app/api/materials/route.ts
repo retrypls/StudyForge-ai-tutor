@@ -37,6 +37,17 @@ export async function POST(request: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
 
+  const contentLength = Number(request.headers.get("content-length") ?? "");
+  if (
+    Number.isFinite(contentLength) &&
+    contentLength > MAX_FILES * MAX_FILE_BYTES + 1024 * 1024
+  ) {
+    return NextResponse.json(
+      { error: "That upload is too large. Add fewer or smaller files." },
+      { status: 413 },
+    );
+  }
+
   const form = await request.formData().catch(() => null);
   if (!form) {
     return NextResponse.json(

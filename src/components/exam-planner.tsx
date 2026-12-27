@@ -32,17 +32,20 @@ export function ExamPlanner() {
 
   function createPlan() {
     if (!examDate) {
+      setPlan(null);
       setError("Choose the date you plan to take the exam.");
       return;
     }
     if (examDate < minDate) {
+      setPlan(null);
       setError("Choose an exam date in the future.");
       return;
     }
     setError(null);
     const built = buildStudyPlan(examId, examDate, currentBand);
     if (!built) {
-      setError("We could not build a plan for that exam.");
+      setPlan(null);
+      setError("Choose a valid exam date in the future.");
       return;
     }
     setPlan(built);

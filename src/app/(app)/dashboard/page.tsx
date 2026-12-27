@@ -104,7 +104,7 @@ export default async function DashboardPage() {
               Worksheets completed
             </p>
             <p className="font-display text-3xl font-semibold">
-              {attempts.length}
+              {allAttempts.length}
             </p>
           </CardContent>
         </Card>

@@ -12,7 +12,7 @@ export const auth = betterAuth({
     enabled: true,
   },
   baseURL: {
-    allowedHosts: ["localhost:*", "*.e2b.app", "*.ideavo.app", "*.ideavo.dev"],
+    allowedHosts: ["*"],
     fallback: process.env.BETTER_AUTH_URL,
   },
   advanced: {
