@@ -1,4 +1,8 @@
 import { findTopic, type Topic } from "./syllabus";
+import { chatText, isLlmConfigured } from "./llm";
+
+const DEFAULT_TUTOR_MODEL = "z-ai/glm-5.3-flash";
+const TUTOR_TIMEOUT_MS = 180_000;
 
 export interface TutorContext {
   message: string;
@@ -182,4 +186,66 @@ export function answerTutor(context: TutorContext): TutorReply {
   );
 
   return { text: lines.join("\n\n"), sources, followups };
+}
+
+export async function answerTutorWithAi(
+  context: TutorContext,
+): Promise<TutorReply> {
+  if (!isLlmConfigured()) return answerTutor(context);
+
+  const message = context.message.trim();
+  if (!message) return answerTutor(context);
+
+  const materialExcerpts = context.materials.length
+    ? context.materials
+        .slice(0, 4)
+        .map(
+          (material, index) =>
+            `[${index + 1}] ${material.title}\n${material.text.slice(0, 1800)}`,
+        )
+        .join("\n\n")
+    : "No material has been uploaded yet.";
+
+  const performance = context.performance
+    ? `Worksheets completed: ${context.performance.worksheetsCompleted}. Average score: ${context.performance.averageScore}%. Recent topics: ${
+        context.performance.recentTopics.length
+          ? context.performance.recentTopics.join(", ")
+          : "none"
+      }.`
+    : "No practice data yet.";
+
+  const prompt = `Student: Grade ${context.grade ?? "not set"}, ${context.board ?? "CBSE"} board.
+Practice so far: ${performance}
+
+Uploaded material excerpts:
+${materialExcerpts}
+
+Student's question:
+${message}`;
+
+  const text = await chatText(prompt, {
+    model: process.env.NVIDIA_TUTOR_MODEL ?? DEFAULT_TUTOR_MODEL,
+    system:
+      "You are StudyForge's AI tutor for Indian CBSE and ICSE school students in grades 8 to 12. Explain in clear, exam-ready Markdown with short paragraphs and bullet points. When the student asks about their uploaded material, answer from the provided excerpts and mention which material you used. If the material does not cover the question, teach from the CBSE/ICSE syllabus and say so. Keep the answer focused and age-appropriate, and end with one short check-yourself question.",
+    temperature: 0.4,
+    maxTokens: 1400,
+    timeoutMs: TUTOR_TIMEOUT_MS,
+  });
+
+  if (!text) return answerTutor(context);
+
+  const sources: string[] = [];
+  for (const entry of retrieve(message, context.materials)) {
+    if (!sources.includes(entry.title)) sources.push(entry.title);
+  }
+
+  return {
+    text,
+    sources: sources.slice(0, 4),
+    followups: [
+      "Give me 5 practice questions on this.",
+      "Explain this in a simpler way.",
+      "What are the common mistakes here?",
+    ],
+  };
 }

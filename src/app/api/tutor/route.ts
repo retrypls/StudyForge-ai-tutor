@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { attempt, material, profile } from "@/lib/db/app-schema";
 import { requireUser } from "@/lib/session";
-import { answerTutor } from "@/lib/ai/tutor";
+import { answerTutorWithAi } from "@/lib/ai/tutor";
 
 export const runtime = "nodejs";
 
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     ? Math.round((totalScore / totalQuestions) * 100)
     : 0;
 
-  const reply = answerTutor({
+  const reply = await answerTutorWithAi({
     message: parsed.data.message,
     grade: studentProfile ? Number(studentProfile.grade) : undefined,
     board: studentProfile?.board,

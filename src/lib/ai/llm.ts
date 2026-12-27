@@ -7,6 +7,7 @@ export interface ChatOptions {
   maxTokens?: number;
   temperature?: number;
   timeoutMs?: number;
+  model?: string;
 }
 
 export function isLlmConfigured(): boolean {
@@ -47,22 +48,18 @@ function parseJsonContent<T>(content: string): T | null {
   return null;
 }
 
-/**
- * Calls an OpenAI-compatible chat completion endpoint hosted on NVIDIA NIM.
- * Returns the parsed JSON payload, or null when the model is unavailable or
- * produced something that is not valid JSON.
- */
-export async function chatJSON<T>(
+async function callModel(
   userPrompt: string,
-  options: ChatOptions = {},
-): Promise<T | null> {
+  options: ChatOptions,
+  jsonMode: boolean,
+): Promise<string | null> {
   const apiKey = process.env.NVIDIA_API_KEY;
   if (!apiKey) return null;
 
   const baseUrl = (process.env.NVIDIA_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/$/, "");
-  const model = process.env.NVIDIA_MODEL ?? DEFAULT_MODEL;
+  const model = options.model ?? process.env.NVIDIA_MODEL ?? DEFAULT_MODEL;
 
-  const body = {
+  const body: Record<string, unknown> = {
     model,
     messages: [
       ...(options.system ? [{ role: "system", content: options.system }] : []),
@@ -70,13 +67,24 @@ export async function chatJSON<T>(
     ],
     temperature: options.temperature ?? 0.3,
     max_tokens: options.maxTokens ?? 4096,
-    response_format: { type: "json_object" },
-    // Qwen and several NIM reasoning models otherwise spend the whole token
-    // budget on hidden reasoning and return empty content.
+    // Several NIM reasoning models otherwise spend the whole token budget on
+    // hidden reasoning and return empty content.
     chat_template_kwargs: { enable_thinking: false },
   };
+  if (jsonMode) body.response_format = { type: "json_object" };
 
-  async function request(stage: 0 | 1 | 2): Promise<string | null> {
+  const attempts = jsonMode
+    ? [
+        { dropFormat: false, dropTemplate: false },
+        { dropFormat: true, dropTemplate: false },
+        { dropFormat: true, dropTemplate: true },
+      ]
+    : [
+        { dropFormat: false, dropTemplate: false },
+        { dropFormat: false, dropTemplate: true },
+      ];
+
+  for (let index = 0; index < attempts.length; index += 1) {
     const controller = new AbortController();
     const timeout = setTimeout(
       () => controller.abort(),
@@ -84,8 +92,8 @@ export async function chatJSON<T>(
     );
     try {
       const payload: Record<string, unknown> = { ...body };
-      if (stage >= 1) delete payload.response_format;
-      if (stage >= 2) delete payload.chat_template_kwargs;
+      if (attempts[index].dropFormat) delete payload.response_format;
+      if (attempts[index].dropTemplate) delete payload.chat_template_kwargs;
       const response = await fetch(`${baseUrl}/chat/completions`, {
         method: "POST",
         headers: {
@@ -101,8 +109,11 @@ export async function chatJSON<T>(
           const detail = await response.text().catch(() => "");
           console.warn(`[ai] ${response.status} from ${model}: ${detail.slice(0, 300)}`);
         }
-        if (stage < 2 && (response.status === 400 || response.status === 422)) {
-          return request((stage + 1) as 1 | 2);
+        if (
+          index < attempts.length - 1 &&
+          (response.status === 400 || response.status === 422)
+        ) {
+          continue;
         }
         return null;
       }
@@ -125,7 +136,33 @@ export async function chatJSON<T>(
     }
   }
 
-  const content = await request(0);
+  return null;
+}
+
+/**
+ * Calls an OpenAI-compatible chat completion endpoint hosted on NVIDIA NIM.
+ * Returns the parsed JSON payload, or null when the model is unavailable or
+ * produced something that is not valid JSON.
+ */
+export async function chatJSON<T>(
+  userPrompt: string,
+  options: ChatOptions = {},
+): Promise<T | null> {
+  const content = await callModel(userPrompt, options, true);
   if (!content) return null;
   return parseJsonContent<T>(content);
+}
+
+/**
+ * Calls an OpenAI-compatible chat completion endpoint hosted on NVIDIA NIM
+ * and returns the reply as plain Markdown text, or null on failure.
+ */
+export async function chatText(
+  userPrompt: string,
+  options: ChatOptions = {},
+): Promise<string | null> {
+  const content = await callModel(userPrompt, options, false);
+  if (!content) return null;
+  const trimmed = content.trim();
+  return trimmed || null;
 }
