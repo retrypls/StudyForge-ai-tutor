@@ -13,6 +13,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { DeleteMaterialButton } from "@/components/delete-material-button";
 import { SUBJECTS } from "@/lib/subjects";
 import {
+  QUESTION_TYPE_LABELS,
+  type QuestionTypeChoice,
+} from "@/lib/question-types";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -35,6 +39,39 @@ const DIFFICULTIES = [
   { value: "hard", label: "Hard", hint: "Terms and subtle differences" },
 ] as const;
 
+const QUESTION_TYPE_OPTIONS: {
+  value: QuestionTypeChoice;
+  label: string;
+  hint: string;
+}[] = [
+  { value: "mixed", label: "Mixed", hint: "A blend of all question types" },
+  {
+    value: "mcq",
+    label: QUESTION_TYPE_LABELS.mcq,
+    hint: "Four options, one correct answer",
+  },
+  {
+    value: "true_false",
+    label: QUESTION_TYPE_LABELS.true_false,
+    hint: "Decide whether a statement is true",
+  },
+  {
+    value: "fill_blank",
+    label: QUESTION_TYPE_LABELS.fill_blank,
+    hint: "Type the missing word or phrase",
+  },
+  {
+    value: "short_answer",
+    label: QUESTION_TYPE_LABELS.short_answer,
+    hint: "Answer in one to three words",
+  },
+  {
+    value: "match",
+    label: QUESTION_TYPE_LABELS.match,
+    hint: "Pair each term with its meaning",
+  },
+];
+
 export default function NewWorksheetPage() {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -48,6 +85,8 @@ export default function NewWorksheetPage() {
     "medium",
   );
   const [mode, setMode] = useState<"test" | "practice">("practice");
+  const [questionType, setQuestionType] =
+    useState<QuestionTypeChoice>("mixed");
 
   const [pastedText, setPastedText] = useState("");
   const [pastedSourceType, setPastedSourceType] = useState("text");
@@ -204,6 +243,7 @@ export default function NewWorksheetPage() {
         count,
         difficulty,
         mode,
+        questionType,
       }),
     });
 
@@ -467,6 +507,30 @@ export default function NewWorksheetPage() {
                 onValueChange={(value) => setCount(value[0])}
               />
             </div>
+
+            <fieldset className="space-y-3">
+              <legend className="text-sm font-medium">Question type</legend>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {QUESTION_TYPE_OPTIONS.map((item) => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => setQuestionType(item.value)}
+                    aria-pressed={questionType === item.value}
+                    className={`rounded-lg border p-3 text-left transition-colors ${
+                      questionType === item.value
+                        ? "border-primary bg-primary/5"
+                        : "hover:bg-muted"
+                    }`}
+                  >
+                    <span className="block text-sm font-medium">{item.label}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {item.hint}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
 
             <fieldset className="space-y-3">
               <legend className="text-sm font-medium">Difficulty</legend>

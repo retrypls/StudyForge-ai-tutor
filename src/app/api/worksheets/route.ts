@@ -5,6 +5,10 @@ import { db } from "@/lib/db";
 import { material, question, worksheet } from "@/lib/db/app-schema";
 import { requireUser } from "@/lib/session";
 import { generateWorksheetWithAI } from "@/lib/ai/generate-ai";
+import {
+  QUESTION_TYPE_CHOICES,
+  QUESTION_TYPE_LABELS,
+} from "@/lib/question-types";
 
 export const runtime = "nodejs";
 
@@ -14,6 +18,7 @@ const createSchema = z.object({
   count: z.coerce.number().int().min(1).max(100),
   difficulty: z.enum(["easy", "medium", "hard"]),
   mode: z.enum(["test", "practice"]),
+  questionType: z.enum(QUESTION_TYPE_CHOICES).default("mixed"),
 });
 
 export async function GET() {
@@ -45,12 +50,12 @@ export async function POST(request: Request) {
   const parsed = createSchema.safeParse(await request.json());
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Check the number of questions, difficulty and mode." },
+      { error: "Check the number of questions, difficulty, mode and question type." },
       { status: 400 },
     );
   }
 
-  const { materialId, title, count, difficulty, mode } = parsed.data;
+  const { materialId, title, count, difficulty, mode, questionType } = parsed.data;
 
   const [source] = await db
     .select()
@@ -66,13 +71,17 @@ export async function POST(request: Request) {
     count,
     difficulty,
     subject: source.subject,
+    questionType,
   });
 
   if (generated.length === 0) {
+    const typeNote =
+      questionType === "mixed"
+        ? ""
+        : ` ${QUESTION_TYPE_LABELS[questionType]} questions may not suit this material — try Mixed or another question type.`;
     return NextResponse.json(
       {
-        error:
-          "We could not build questions from this material. Add more detailed text and try again.",
+        error: `We could not build questions from this material. Add more detailed text and try again.${typeNote}`,
       },
       { status: 400 },
     );

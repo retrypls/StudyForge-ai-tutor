@@ -4,17 +4,26 @@ import {
   generateWorksheet,
   type Difficulty,
   type GeneratedQuestion,
-  type QuestionType,
 } from "./generate";
+import {
+  QUESTION_TYPES,
+  QUESTION_TYPE_LABELS,
+  type QuestionType,
+  type QuestionTypeChoice,
+} from "@/lib/question-types";
 import { chatJSON, isLlmConfigured } from "./llm";
 
-const QUESTION_TYPES = [
-  "mcq",
-  "true_false",
-  "fill_blank",
-  "short_answer",
-  "match",
-] as const;
+const TYPE_RULES: Record<QuestionType, string> = {
+  mcq: '- mcq: exactly 4 options, only one correct, plausible distractors. answer = {"value": "<exact text of correct option>"}.',
+  true_false:
+    '- true_false: options ["True", "False"], answer = {"value": "True"} or {"value": "False"}. Include both true and false statements.',
+  fill_blank:
+    '- fill_blank: the prompt must contain exactly one "_____". answer = {"value": "<exact missing word or phrase>", "alternatives": ["<other correct wordings or synonyms>"]}, options []. List in "alternatives" every other wording a student could reasonably give that means the same thing (synonyms, singular/plural, abbreviations, reordered phrases). Only include answers that are genuinely correct; leave the list empty if there is no good alternative.',
+  short_answer:
+    '- short_answer: answerable in 1 to 3 words. answer = {"value": "<answer>", "keywords": ["<key term>"], "alternatives": ["<other acceptable wordings or synonyms>"]}. List in "alternatives" every other wording a student could reasonably give that means the same thing (synonyms, singular/plural, abbreviations, reordered phrases). Only include answers that are genuinely correct; leave the list empty if there is no good alternative.',
+  match:
+    '- match: exactly 4 pairs. options = the 4 left-hand terms. answer = {"pairs": {"<left>": "<right>"}, "rightOptions": [<4 right-hand meanings in shuffled order>]}.',
+};
 
 const rawQuestionSchema = z.object({
   type: z.string(),
@@ -273,12 +282,23 @@ function buildPrompt(input: {
   want: number;
   difficulty: Difficulty;
   subject: string;
+  questionType: QuestionTypeChoice;
   avoid: string[];
 }): string {
-  const { material, want, difficulty, subject, avoid } = input;
+  const { material, want, difficulty, subject, questionType, avoid } = input;
   const avoidBlock = avoid.length
     ? `\nAlready asked (do not repeat or closely paraphrase):\n${avoid.map((p) => `- ${p}`).join("\n")}\n`
     : "";
+  const typeGuidance =
+    questionType === "mixed"
+      ? [
+          `- Mix the allowed types: ${QUESTION_TYPES.join(", ")}.`,
+          ...QUESTION_TYPES.map((type) => TYPE_RULES[type]),
+        ].join("\n")
+      : [
+          `- Every question must have type "${questionType}" (${QUESTION_TYPE_LABELS[questionType]}). Do not use any other type.`,
+          TYPE_RULES[questionType],
+        ].join("\n");
 
   return `Create exactly ${want} ${difficulty}-level questions for a ${subject} worksheet.
 
@@ -286,13 +306,7 @@ Rules:
 - Use only facts clearly supported by the STUDY MATERIAL.
 - Ignore headings, bullet lists, UI labels, page furniture and any non-academic text.
 - Never ask about the document itself (for example "what does this material say").
-- Mix the allowed types: mcq, true_false, fill_blank, short_answer, match.
-- mcq: exactly 4 options, only one correct, plausible distractors. answer = {"value": "<exact text of correct option>"}.
-- true_false: options ["True", "False"], answer = {"value": "True"} or {"value": "False"}. Include both true and false statements.
-- fill_blank: the prompt must contain exactly one "_____". answer = {"value": "<exact missing word or phrase>", "alternatives": ["<other correct wordings or synonyms>"]}, options [].
-- short_answer: answerable in 1 to 3 words. answer = {"value": "<answer>", "keywords": ["<key term>"], "alternatives": ["<other acceptable wordings or synonyms>"]}.
-- For fill_blank and short_answer, list in "alternatives" every other wording a student could reasonably give that means the same thing (synonyms, singular/plural, abbreviations, reordered phrases). Only include answers that are genuinely correct; leave the list empty if there is no good alternative.
-- match: exactly 4 pairs. options = the 4 left-hand terms. answer = {"pairs": {"<left>": "<right>"}, "rightOptions": [<4 right-hand meanings in shuffled order>]}.
+${typeGuidance}
 - Every question needs "explanation" (one sentence citing the supporting fact) and "hint" (a nudge that does not reveal the answer).
 - Avoid duplicate or overlapping questions.
 - Difficulty: easy = recall, medium = understanding, hard = application and analysis.
@@ -310,6 +324,7 @@ async function generateBatch(input: {
   want: number;
   difficulty: Difficulty;
   subject: string;
+  questionType: QuestionTypeChoice;
   avoid: string[];
 }): Promise<GeneratedQuestion[]> {
   const payload = await chatJSON<unknown>(buildPrompt(input), {
@@ -364,10 +379,16 @@ async function generateBatch(input: {
  */
 export async function generateWorksheetWithAI(
   text: string,
-  options: { count: number; difficulty: Difficulty; subject?: string },
+  options: {
+    count: number;
+    difficulty: Difficulty;
+    subject?: string;
+    questionType?: QuestionTypeChoice;
+  },
 ): Promise<GeneratedQuestion[]> {
   const subject = options.subject?.trim() || "General";
-  const fallback = () => generateWorksheet(text, options);
+  const questionType = options.questionType ?? "mixed";
+  const fallback = () => generateWorksheet(text, { ...options, questionType });
 
   if (!isLlmConfigured()) return fallback();
 
@@ -385,11 +406,19 @@ export async function generateWorksheetWithAI(
   for (let call = 0; call < maxCalls && collected.length < count; call++) {
     const want = Math.min(batchSize, count - collected.length);
     const avoid = collected.slice(-12).map((question) => question.prompt.slice(0, 100));
-    const batch = await generateBatch({ material, want, difficulty, subject, avoid });
+    const batch = await generateBatch({
+      material,
+      want,
+      difficulty,
+      subject,
+      questionType,
+      avoid,
+    });
     if (batch.length === 0) break;
 
     let added = 0;
     for (const question of batch) {
+      if (questionType !== "mixed" && question.type !== questionType) continue;
       const key = `${question.type}:${question.prompt}`
         .toLowerCase()
         .replace(/\s+/g, " ")

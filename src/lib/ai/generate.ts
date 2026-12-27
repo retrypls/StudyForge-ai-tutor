@@ -1,10 +1,8 @@
+import type { QuestionType, QuestionTypeChoice } from "@/lib/question-types";
+
+export { QUESTION_TYPES, type QuestionType } from "@/lib/question-types";
+
 export type Difficulty = "easy" | "medium" | "hard";
-export type QuestionType =
-  | "mcq"
-  | "true_false"
-  | "fill_blank"
-  | "short_answer"
-  | "match";
 
 export interface GeneratedQuestion {
   type: QuestionType;
@@ -326,9 +324,10 @@ export function generateWorksheet(
     count: number;
     difficulty: Difficulty;
     subject?: string;
+    questionType?: QuestionTypeChoice;
   },
 ): GeneratedQuestion[] {
-  const { count, difficulty } = options;
+  const { count, difficulty, questionType = "mixed" } = options;
   const sentences = splitSentences(text);
   const terms = salientTerms(text);
 
@@ -513,6 +512,7 @@ export function generateWorksheet(
     if (pool.length >= count * 6) break;
     try {
       const question = entry.candidate.build();
+      if (questionType !== "mixed" && question.type !== questionType) continue;
       const key = `${question.type}:${question.prompt}`.toLowerCase();
       if (seenPrompts.has(key)) continue;
       seenPrompts.add(key);
@@ -526,6 +526,7 @@ export function generateWorksheet(
     if (pool.length >= count * 6) break;
     try {
       const question = candidate.build();
+      if (questionType !== "mixed" && question.type !== questionType) continue;
       const key = `${question.type}:${question.prompt}`.toLowerCase();
       if (seenPrompts.has(key)) continue;
       seenPrompts.add(key);
