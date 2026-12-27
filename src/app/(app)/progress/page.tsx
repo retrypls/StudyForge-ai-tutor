@@ -7,6 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScoreBadge } from "@/components/score-badge";
 import { ScoreChart } from "@/components/score-chart";
+import {
+  DeleteAllProgressButton,
+  DeleteAttemptButton,
+} from "@/components/delete-progress-buttons";
 
 export default async function ProgressPage() {
   const session = await getSession();
@@ -44,11 +48,15 @@ export default async function ProgressPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="font-display text-3xl font-semibold">Progress</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Every worksheet you have attempted, with the score you scored.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-semibold">Progress</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Every worksheet you submit is recorded here with your score. You can
+            delete any attempt you no longer want.
+          </p>
+        </div>
+        {attempts.length > 0 ? <DeleteAllProgressButton /> : null}
       </div>
 
       {attempts.length === 0 ? (
@@ -113,11 +121,12 @@ export default async function ProgressPage() {
                     })}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1">
                   <ScoreBadge score={row.score} total={row.total} />
                   <Button asChild variant="ghost" size="sm">
                     <Link href={`/results/${row.id}`}>Review</Link>
                   </Button>
+                  <DeleteAttemptButton attemptId={row.id} title={row.title} />
                 </div>
               </li>
             ))}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { GraduationCap, LogOut, User } from "lucide-react";
+import { GraduationCap, LogOut, Settings, User } from "lucide-react";
 import { authClient, useSession } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import {
@@ -79,6 +79,12 @@ export function UserMenu() {
           <Link href="/dashboard#profile">
             <GraduationCap className="size-4" aria-hidden="true" />
             Grade &amp; board
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/dashboard#data">
+            <Settings className="size-4" aria-hidden="true" />
+            Data &amp; privacy
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

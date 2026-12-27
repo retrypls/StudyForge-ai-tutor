@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ProfileSetup } from "@/components/profile-setup";
 import { ScoreBadge } from "@/components/score-badge";
 import { DeleteWorksheetButton } from "@/components/delete-worksheet-button";
+import { DataPrivacyPanel } from "@/components/data-privacy-panel";
 
 export default async function DashboardPage() {
   const session = await getSession();
@@ -221,6 +222,10 @@ export default async function DashboardPage() {
           </ul>
         )}
       </section>
+
+      <div id="data" className="scroll-mt-24">
+        <DataPrivacyPanel />
+      </div>
     </div>
   );
 }

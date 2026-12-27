@@ -43,6 +43,15 @@ export async function GET() {
   return NextResponse.json({ attempts: rows });
 }
 
+export async function DELETE() {
+  const user = await requireUser();
+  if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+
+  await db.delete(attempt).where(eq(attempt.userId, user.id));
+
+  return NextResponse.json({ ok: true });
+}
+
 export async function POST(request: Request) {
   const user = await requireUser();
   if (!user) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
