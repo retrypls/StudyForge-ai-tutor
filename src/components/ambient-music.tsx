@@ -1,92 +1,111 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
+import {
+  attachAudioUnlockListeners,
+  getAudioContext,
+  onAudioUnlock,
+} from "@/lib/audio-engine";
 
 const TRACK_URL = "/audio/ambient.wav";
+const TRACK_VOLUME = 0.45;
 
-const UNLOCK_EVENTS = [
-  "pointerdown",
-  "pointerup",
-  "mousedown",
-  "touchstart",
-  "touchend",
-  "click",
-  "keydown",
-] as const;
+function decodeAudio(
+  context: AudioContext,
+  data: ArrayBuffer,
+): Promise<AudioBuffer> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const done = (buffer: AudioBuffer) => {
+      if (settled) return;
+      settled = true;
+      resolve(buffer);
+    };
+    const fail = (error: unknown) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
+
+    try {
+      // Callback arguments keep older iOS Safari versions happy; newer
+      // browsers also return a promise which we resolve through `done`.
+      const maybePromise = context.decodeAudioData(data, done, fail);
+      if (maybePromise && typeof maybePromise.then === "function") {
+        void maybePromise.then(done).catch(fail);
+      }
+    } catch (error) {
+      fail(error);
+    }
+  });
+}
 
 export function AmbientMusic() {
-  const audioRef = useRef<HTMLAudioElement>(null);
-
   useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
+    const context = getAudioContext();
+    if (!context || typeof fetch !== "function") return;
 
-    audio.volume = 0.5;
-    let disposed = false;
+    attachAudioUnlockListeners();
 
-    const tryPlay = () => {
-      if (disposed) return;
+    let cancelled = false;
+    let buffer: AudioBuffer | null = null;
+    let source: AudioBufferSourceNode | null = null;
+    let gain: GainNode | null = null;
+    let loadStarted = false;
+
+    const start = () => {
+      if (cancelled || !buffer || source || context.state !== "running") return;
       try {
-        const promise = audio.play();
-        if (promise) void promise.catch(() => {});
+        source = context.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        gain = context.createGain();
+        gain.gain.value = TRACK_VOLUME;
+        source.connect(gain);
+        gain.connect(context.destination);
+        source.start(0);
       } catch {
-        // Some mobile browsers throw synchronously when playback is blocked.
+        source = null;
+        gain = null;
       }
     };
 
-    const onReady = () => tryPlay();
+    const load = async () => {
+      if (loadStarted) return;
+      loadStarted = true;
+      try {
+        const response = await fetch(TRACK_URL, { cache: "force-cache" });
+        if (!response.ok) return;
+        const data = await response.arrayBuffer();
+        const decoded = await decodeAudio(context, data);
+        if (cancelled) return;
+        buffer = decoded;
+        start();
+      } catch {
+        // Music is optional; a decode or network failure stays silent.
+      }
+    };
 
-    for (const event of UNLOCK_EVENTS) {
-      document.addEventListener(event, tryPlay, {
-        passive: true,
-        capture: true,
-      });
-    }
-    document.addEventListener("visibilitychange", tryPlay);
-    window.addEventListener("focus", tryPlay);
-    window.addEventListener("pageshow", tryPlay);
-    audio.addEventListener("loadeddata", onReady);
-    audio.addEventListener("canplay", onReady);
-
-    tryPlay();
-    const timers = [
-      window.setTimeout(tryPlay, 400),
-      window.setTimeout(tryPlay, 1500),
-    ];
+    const unsubscribe = onAudioUnlock(start);
+    void load();
+    start();
 
     return () => {
-      disposed = true;
-      for (const timer of timers) window.clearTimeout(timer);
-      for (const event of UNLOCK_EVENTS) {
-        document.removeEventListener(event, tryPlay, { capture: true });
+      cancelled = true;
+      unsubscribe();
+      if (source) {
+        try {
+          source.stop();
+        } catch {
+          // Already stopped.
+        }
+        source.disconnect();
       }
-      document.removeEventListener("visibilitychange", tryPlay);
-      window.removeEventListener("focus", tryPlay);
-      window.removeEventListener("pageshow", tryPlay);
-      audio.removeEventListener("loadeddata", onReady);
-      audio.removeEventListener("canplay", onReady);
+      gain?.disconnect();
+      source = null;
+      gain = null;
     };
   }, []);
 
-  return (
-    <audio
-      ref={audioRef}
-      src={TRACK_URL}
-      loop
-      autoPlay
-      preload="auto"
-      playsInline
-      aria-hidden="true"
-      tabIndex={-1}
-      style={{
-        position: "fixed",
-        left: 0,
-        bottom: 0,
-        width: 1,
-        height: 1,
-        opacity: 0,
-        pointerEvents: "none",
-      }}
-    />
-  );
+  return null;
 }

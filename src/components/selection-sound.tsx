@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
-import { playTick } from "@/lib/tick-sound";
+import {
+  attachAudioUnlockListeners,
+  playTick,
+  unlockAudioSession,
+} from "@/lib/audio-engine";
 
 const SELECTION_SELECTOR = [
   '[role="radio"]',
@@ -14,14 +18,36 @@ const SELECTION_SELECTOR = [
 
 export function SelectionSound() {
   useEffect(() => {
-    const handleClick = (event: MouseEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (target.closest(SELECTION_SELECTOR)) playTick();
+    attachAudioUnlockListeners();
+
+    let lastTick = 0;
+    const trigger = () => {
+      const now = Date.now();
+      if (now - lastTick < 90) return;
+      lastTick = now;
+      unlockAudioSession();
+      playTick();
     };
 
-    document.addEventListener("click", handleClick, true);
-    return () => document.removeEventListener("click", handleClick, true);
+    const handleEvent = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest(SELECTION_SELECTOR)) trigger();
+    };
+
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key !== " " && event.key !== "Enter") return;
+      handleEvent(event);
+    };
+
+    document.addEventListener("pointerup", handleEvent, true);
+    document.addEventListener("click", handleEvent, true);
+    document.addEventListener("keydown", handleKey, true);
+    return () => {
+      document.removeEventListener("pointerup", handleEvent, true);
+      document.removeEventListener("click", handleEvent, true);
+      document.removeEventListener("keydown", handleKey, true);
+    };
   }, []);
 
   return null;
