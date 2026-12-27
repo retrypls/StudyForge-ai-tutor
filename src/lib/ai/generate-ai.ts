@@ -52,6 +52,36 @@ function asString(value: unknown): string | null {
   return null;
 }
 
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    const text = asString(item);
+    if (!text) continue;
+    const cleaned = clean(text);
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+  }
+  return out;
+}
+
+function alternativesFrom(record: Record<string, unknown> | null): string[] {
+  if (!record) return [];
+  return stringList(
+    record.alternatives ??
+      record.accept ??
+      record.accepted ??
+      record.acceptedAnswers ??
+      record.otherAnswers ??
+      record.synonyms ??
+      record.variants,
+  );
+}
+
 function optionAnswer(answer: unknown, options: string[]): string | null {
   if (Array.isArray(options) && answer && typeof answer === "object") {
     const record = answer as Record<string, unknown>;
@@ -151,17 +181,24 @@ function normalizeQuestion(raw: RawQuestion): GeneratedQuestion | null {
 
   if (type === "fill_blank") {
     if (!/_{2,}/.test(prompt)) return null;
-    const value = asString(
+    const record =
       typeof raw.answer === "object" && raw.answer !== null
-        ? (raw.answer as Record<string, unknown>).value
-        : raw.answer,
-    );
+        ? (raw.answer as Record<string, unknown>)
+        : null;
+    const value = asString(record?.value ?? raw.answer);
     if (!value || !value.trim()) return null;
+    const cleanedValue = clean(value);
+    const alternatives = alternativesFrom(record).filter(
+      (alt) => alt.toLowerCase() !== cleanedValue.toLowerCase(),
+    );
     return {
       type,
       prompt: prompt.replace(/_{2,}/g, "_____"),
       options: [],
-      answer: { value: clean(value) },
+      answer: {
+        value: cleanedValue,
+        ...(alternatives.length ? { alternatives } : {}),
+      },
       explanation,
       hint,
     };
@@ -174,15 +211,23 @@ function normalizeQuestion(raw: RawQuestion): GeneratedQuestion | null {
         : null;
     const value = asString(record?.value ?? raw.answer);
     if (!value || !value.trim()) return null;
+    const cleanedValue = clean(value);
     const keywordsRaw = record?.keywords;
     const keywords = Array.isArray(keywordsRaw)
       ? keywordsRaw.map(String).map(clean).filter(Boolean)
       : [];
+    const alternatives = alternativesFrom(record).filter(
+      (alt) => alt.toLowerCase() !== cleanedValue.toLowerCase(),
+    );
     return {
       type,
       prompt,
       options: [],
-      answer: { value: clean(value), keywords: keywords.length ? keywords : [clean(value)] },
+      answer: {
+        value: cleanedValue,
+        keywords: keywords.length ? keywords : [cleanedValue],
+        ...(alternatives.length ? { alternatives } : {}),
+      },
       explanation,
       hint,
     };
@@ -244,8 +289,9 @@ Rules:
 - Mix the allowed types: mcq, true_false, fill_blank, short_answer, match.
 - mcq: exactly 4 options, only one correct, plausible distractors. answer = {"value": "<exact text of correct option>"}.
 - true_false: options ["True", "False"], answer = {"value": "True"} or {"value": "False"}. Include both true and false statements.
-- fill_blank: the prompt must contain exactly one "_____". answer = {"value": "<exact missing word or phrase>"}, options [].
-- short_answer: answerable in 1 to 3 words. answer = {"value": "<answer>", "keywords": ["<key term>"]}.
+- fill_blank: the prompt must contain exactly one "_____". answer = {"value": "<exact missing word or phrase>", "alternatives": ["<other correct wordings or synonyms>"]}, options [].
+- short_answer: answerable in 1 to 3 words. answer = {"value": "<answer>", "keywords": ["<key term>"], "alternatives": ["<other acceptable wordings or synonyms>"]}.
+- For fill_blank and short_answer, list in "alternatives" every other wording a student could reasonably give that means the same thing (synonyms, singular/plural, abbreviations, reordered phrases). Only include answers that are genuinely correct; leave the list empty if there is no good alternative.
 - match: exactly 4 pairs. options = the 4 left-hand terms. answer = {"pairs": {"<left>": "<right>"}, "rightOptions": [<4 right-hand meanings in shuffled order>]}.
 - Every question needs "explanation" (one sentence citing the supporting fact) and "hint" (a nudge that does not reveal the answer).
 - Avoid duplicate or overlapping questions.

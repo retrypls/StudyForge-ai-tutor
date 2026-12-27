@@ -15,6 +15,13 @@ export interface GradedAnswer {
   hintsUsed?: number;
 }
 
+const MATCH_STOP_WORDS = new Set([
+  "a", "an", "the", "of", "to", "in", "on", "at", "by", "for", "from", "with",
+  "and", "or", "but", "is", "are", "was", "were", "be", "been", "being", "it",
+  "its", "this", "that", "these", "those", "as", "into", "about", "called",
+  "known", "term", "process", "which", "who", "what", "when", "where", "how",
+]);
+
 function normalize(value: string): string {
   return value
     .toLowerCase()
@@ -25,17 +32,94 @@ function normalize(value: string): string {
     .trim();
 }
 
+function stemWord(word: string): string {
+  let w = word;
+  if (w.length <= 3) return w;
+  if (w.endsWith("ies") && w.length > 4) return `${w.slice(0, -3)}y`;
+  if (w.endsWith("ves") && w.length > 4) return `${w.slice(0, -3)}f`;
+  if (/(?:ses|xes|zes|ches|shes)$/.test(w) && w.length > 4) {
+    return w.slice(0, -2);
+  }
+  if (w.endsWith("s") && !/(?:ss|us|is)$/.test(w)) w = w.slice(0, -1);
+  if (w.endsWith("ing") && w.length > 5) {
+    w = w.slice(0, -3);
+    if (/([b-df-hj-np-tv-z])\1$/.test(w)) w = w.slice(0, -1);
+  } else if (w.endsWith("ed") && w.length > 4) {
+    w = w.slice(0, -2);
+    if (/([b-df-hj-np-tv-z])\1$/.test(w)) w = w.slice(0, -1);
+  } else if (w.endsWith("ly") && w.length > 5) {
+    w = w.slice(0, -2);
+  }
+  return w;
+}
+
+function tokenize(value: string): string[] {
+  return normalize(value).split(" ").filter(Boolean);
+}
+
+function tokenMatches(a: string, b: string): boolean {
+  if (a === b) return true;
+  const sa = stemWord(a);
+  const sb = stemWord(b);
+  return sa === sb;
+}
+
+function contentTokens(value: string): string[] {
+  return tokenize(value).filter((word) => !MATCH_STOP_WORDS.has(word));
+}
+
 function closeEnough(given: string, expected: string): boolean {
   const g = normalize(given);
   const e = normalize(expected);
-  if (!g) return false;
+  if (!g || !e) return false;
   if (g === e) return true;
-  if (e.length > 3 && g.length > 3 && (g.includes(e) || e.includes(g))) return true;
-  const gWords = new Set(g.split(" "));
-  const eWords = e.split(" ").filter((w) => w.length > 2);
-  if (eWords.length === 0) return false;
-  const hits = eWords.filter((w) => gWords.has(w)).length;
-  return hits / eWords.length >= 0.6;
+
+  const gContent = contentTokens(g);
+  const eContent = contentTokens(e);
+  if (eContent.length === 0) {
+    const gTokens = tokenize(g);
+    return tokenize(e).every((et) => gTokens.some((gt) => tokenMatches(gt, et)));
+  }
+
+  const matched = eContent.filter((et) =>
+    gContent.some((gt) => tokenMatches(gt, et)),
+  ).length;
+  if (matched === eContent.length) return true;
+  return matched / eContent.length >= 0.6;
+}
+
+function containsKeyword(given: string, keyword: string): boolean {
+  const keywordTokens = contentTokens(keyword);
+  if (keywordTokens.length === 0) return false;
+  const givenTokens = contentTokens(given);
+  return keywordTokens.every((kt) =>
+    givenTokens.some((gt) => tokenMatches(gt, kt)),
+  );
+}
+
+function acceptedVariants(
+  answer: Record<string, unknown>,
+  expected: string,
+): string[] {
+  const raw =
+    answer.alternatives ??
+    answer.accept ??
+    answer.accepted ??
+    answer.acceptedAnswers ??
+    answer.otherAnswers ??
+    answer.synonyms ??
+    answer.variants;
+  const variants = [expected];
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (typeof item === "string" && item.trim()) variants.push(item.trim());
+    }
+  }
+  return variants;
+}
+
+function matchesAny(given: string, variants: string[]): boolean {
+  return variants.some((variant) => closeEnough(given, variant));
 }
 
 export function expectedAnswerText(question: GeneratedQuestion): string {
@@ -76,16 +160,13 @@ export function gradeAnswer(
 
   if (question.type === "short_answer") {
     const keywords = (answer.keywords as string[] | undefined) ?? [expected];
-    const g = normalize(given);
-    if (!g) return false;
-    const hits = keywords.filter((keyword) =>
-      normalize(given).includes(normalize(keyword)),
-    ).length;
-    if (hits === keywords.length) return true;
-    return closeEnough(given, expected);
+    if (!normalize(given)) return false;
+    if (matchesAny(given, acceptedVariants(answer, expected))) return true;
+    if (keywords.length === 0) return false;
+    return keywords.every((keyword) => containsKeyword(given, keyword));
   }
 
-  return closeEnough(given, expected);
+  return matchesAny(given, acceptedVariants(answer, expected));
 }
 
 export interface PerformanceReview {

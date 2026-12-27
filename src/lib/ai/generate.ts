@@ -235,6 +235,36 @@ const FUNCTION_WORDS = new Set([
   "known","used","uses","using","form","forms","type","types","part","parts",
 ]);
 
+function inflections(term: string): string[] {
+  const trimmed = term.trim();
+  if (!/^[A-Za-z][A-Za-z-]*$/.test(trimmed)) return [];
+  const lower = trimmed.toLowerCase();
+  if (lower.includes("-")) return [];
+  const out = new Set<string>();
+  const add = (value: string) => {
+    if (value.length > 2 && value.toLowerCase() !== lower) out.add(value);
+  };
+
+  if (lower.endsWith("ies") && lower.length > 4) {
+    add(trimmed.slice(0, -3) + "y");
+  } else if (lower.endsWith("y") && !/[aeiou]y$/.test(lower)) {
+    add(trimmed.slice(0, -1) + "ies");
+  } else if (/(?:s|x|z|ch|sh)es$/.test(lower)) {
+    add(trimmed.slice(0, -2));
+  } else if (
+    lower.endsWith("s") &&
+    !/(?:ss|us|is|as|os)$/.test(lower) &&
+    !lower.endsWith("sis")
+  ) {
+    add(trimmed.slice(0, -1));
+  } else if (/(?:s|x|z|ch|sh)$/.test(lower)) {
+    add(trimmed + "es");
+  } else if (!lower.endsWith("s")) {
+    add(trimmed + "s");
+  }
+  return [...out];
+}
+
 function pickTarget(terms: string[]): string | undefined {
   const isGoodTerm = (term: string) => {
     if (isNumericTerm(term) || !/[A-Za-z]{4,}/.test(term)) return false;
@@ -403,14 +433,20 @@ export function generateWorksheet(
     if (!target) continue;
     candidates.push({
       weight: { easy: 3, medium: 4, hard: 4 },
-      build: () => ({
-        type: "fill_blank",
-        prompt: `Fill in the blank:\n"${sentence.replace(target, "_____")}"`,
-        options: [],
-        answer: { value: target },
-        explanation: sentence,
-        hint: leadingHint(sentence),
-      }),
+      build: () => {
+        const alternatives = inflections(target);
+        return {
+          type: "fill_blank",
+          prompt: `Fill in the blank:\n"${sentence.replace(target, "_____")}"`,
+          options: [],
+          answer: {
+            value: target,
+            ...(alternatives.length ? { alternatives } : {}),
+          },
+          explanation: sentence,
+          hint: leadingHint(sentence),
+        };
+      },
     });
   }
 
@@ -419,14 +455,21 @@ export function generateWorksheet(
     const { term, meaning } = entry.definition;
     candidates.push({
       weight: { easy: 2, medium: 3, hard: 4 },
-      build: () => ({
-        type: "short_answer",
-        prompt: `Name the term used for: "${truncate(meaning, 160)}"`,
-        options: [],
-        answer: { value: term, keywords: [term] },
-        explanation: entry.sentence,
-        hint: `It is a ${term.split(" ").length > 1 ? "term" : "single word"} from the material.`,
-      }),
+      build: () => {
+        const alternatives = inflections(term);
+        return {
+          type: "short_answer",
+          prompt: `Name the term used for: "${truncate(meaning, 160)}"`,
+          options: [],
+          answer: {
+            value: term,
+            keywords: [term],
+            ...(alternatives.length ? { alternatives } : {}),
+          },
+          explanation: entry.sentence,
+          hint: `It is a ${term.split(" ").length > 1 ? "term" : "single word"} from the material.`,
+        };
+      },
     });
   }
 
