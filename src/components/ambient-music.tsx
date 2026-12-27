@@ -2,8 +2,16 @@
 
 import { useEffect, useRef } from "react";
 
-const TRACK_URL =
-  "https://d2lwuy8qc234o3.cloudfront.net/1/clip/21439e70-b74e-4bad-81b4-c790f5936a08.m4a";
+const TRACK_URL = "/audio/ambient.wav";
+
+const UNLOCK_EVENTS = [
+  "pointerdown",
+  "mousedown",
+  "touchstart",
+  "touchend",
+  "click",
+  "keydown",
+] as const;
 
 export function AmbientMusic() {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -13,28 +21,45 @@ export function AmbientMusic() {
     if (!audio) return;
 
     audio.volume = 0.5;
+    let disposed = false;
 
     const tryPlay = () => {
-      if (audio.paused) {
-        void audio.play().catch(() => {});
-      }
+      if (disposed || !audio.paused) return;
+      const promise = audio.play();
+      if (promise) void promise.catch(() => {});
     };
 
-    tryPlay();
+    const onReady = () => tryPlay();
 
-    const events: (keyof WindowEventMap)[] = [
-      "pointerdown",
-      "keydown",
-      "touchstart",
-    ];
-    for (const event of events) {
-      window.addEventListener(event, tryPlay, { passive: true });
+    for (const event of UNLOCK_EVENTS) {
+      document.addEventListener(event, tryPlay, {
+        passive: true,
+        capture: true,
+      });
     }
+    document.addEventListener("visibilitychange", tryPlay);
+    window.addEventListener("focus", tryPlay);
+    window.addEventListener("pageshow", tryPlay);
+    audio.addEventListener("loadeddata", onReady);
+    audio.addEventListener("canplay", onReady);
+
+    tryPlay();
+    const timers = [
+      window.setTimeout(tryPlay, 400),
+      window.setTimeout(tryPlay, 1500),
+    ];
 
     return () => {
-      for (const event of events) {
-        window.removeEventListener(event, tryPlay);
+      disposed = true;
+      for (const timer of timers) window.clearTimeout(timer);
+      for (const event of UNLOCK_EVENTS) {
+        document.removeEventListener(event, tryPlay, { capture: true });
       }
+      document.removeEventListener("visibilitychange", tryPlay);
+      window.removeEventListener("focus", tryPlay);
+      window.removeEventListener("pageshow", tryPlay);
+      audio.removeEventListener("loadeddata", onReady);
+      audio.removeEventListener("canplay", onReady);
     };
   }, []);
 
@@ -45,8 +70,18 @@ export function AmbientMusic() {
       loop
       autoPlay
       preload="auto"
+      playsInline
       aria-hidden="true"
-      className="hidden"
+      tabIndex={-1}
+      style={{
+        position: "fixed",
+        left: 0,
+        bottom: 0,
+        width: 1,
+        height: 1,
+        opacity: 0,
+        pointerEvents: "none",
+      }}
     />
   );
 }
